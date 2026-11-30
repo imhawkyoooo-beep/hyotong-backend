@@ -466,23 +466,27 @@ const dailyQuotes=[
   {quote:'뜻을 세우고 꾸준히 실천하는 것이 성장의 바탕이다.',person:'효신통합관리 오늘의 문장',source:'자체 선정 문장'}
 ];
 let dailyWisdomMode='idiom';
-function getKoreanDateKey(){
+function getKoreanDateInfo(){
   const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
   const v=Object.fromEntries(p.map(x=>[x.type,x.value]));
-  return Number(v.year+v.month+v.day);
+  const key=v.year+'-'+v.month+'-'+v.day;
+  const dayIndex=Math.floor(Date.UTC(Number(v.year),Number(v.month)-1,Number(v.day))/86400000);
+  return {key,dayIndex};
 }
+let lastDailyWisdomDate='';
 function showDailyWisdom(){
-  const day=getKoreanDateKey();
-  const showQuote=day%2===0;
+  const {key:dateKey,dayIndex}=getKoreanDateInfo();
+  lastDailyWisdomDate=dateKey;
+  const showQuote=dayIndex%2===1;
   const box=$('dashboardIdiom');
   const pill=$('wisdomTypePill');
   const dateLabel=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'long',day:'numeric'}).format(new Date());
   if(showQuote){
-    const q=dailyQuotes[Math.floor(day/2)%dailyQuotes.length];
+    const q=dailyQuotes[Math.floor(dayIndex/2)%dailyQuotes.length];
     if(pill)pill.textContent='❝ 오늘의 명언';
     box.innerHTML='<div class="wisdom-quote">“'+q.quote+'”</div><div class="wisdom-attribution">— '+q.person+' <span>'+q.source+'</span></div><div class="idiom-date">오늘의 명언 · '+dateLabel+'</div>';
   }else{
-    const x=dailyIdioms[Math.floor(day/2)%dailyIdioms.length];
+    const x=dailyIdioms[Math.floor(dayIndex/2)%dailyIdioms.length];
     if(pill)pill.textContent='📖 오늘의 사자성어';
     box.innerHTML='<div class="idiom-hanja">'+x.hanja+'</div><div class="idiom-title">'+x.title+'</div><p class="idiom-meaning">'+x.meaning+'</p><div class="idiom-date">오늘의 사자성어 · '+dateLabel+'</div>';
   }
@@ -847,6 +851,9 @@ $('today').textContent=new Date().toLocaleDateString('ko-KR',{year:'numeric',mon
 render();
 loadDatabase();
 renderDailyIdiom();
+// 한국시간 자정이 지나면 페이지를 새로고침하지 않아도 오늘의 문구를 갱신
+setInterval(()=>{if(lastDailyWisdomDate!==getKoreanDateInfo().key)showDailyWisdom();},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&lastDailyWisdomDate!==getKoreanDateInfo().key)showDailyWisdom();});
 loadDashboardNews();
 initWorkReports();
 </script>
