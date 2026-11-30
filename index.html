@@ -222,7 +222,7 @@ ul.alerts li.ok{background:#eff8f2}
   <div class="panel">
     <div class="toolbar"><strong>업무보고 등록</strong><span class="grow"></span><button class="btn" onclick="loadReports()">새로고침</button></div>
     <div class="form" style="margin-top:12px">
-      <div><label>보고 종류</label><select id="wrType" onchange="renderReportFields()"><option value="site">현장별 업무보고</option><option value="staff">직원별 업무보고</option><option value="weekly">주간 업무보고</option></select></div>
+      <div><label>보고 종류</label><select id="wrType" onchange="setWrEntryType(this.value)"><option value="site">현장별 업무보고</option><option value="staff">직원별 업무보고</option><option value="weekly">주간 업무보고</option></select></div>
       <div id="wrFields" class="wide"></div>
     </div>
     <div class="actions"><button class="btn primary" onclick="submitReport()">업무보고 제출</button><span id="wrMsg" class="muted"></span></div>
@@ -352,7 +352,8 @@ function renderWrSiteCards(){
  const host=$('wrSiteCards');if(!host)return;
  const sites=Array.isArray(wrMeta?.sites)?wrMeta.sites:[];
  if(!sites.length){host.innerHTML='<span class="muted">등록된 현장 목록이 없습니다. 아래 현장별 업무보고 양식에서 현장명을 직접 입력할 수 있습니다.</span>';return;}
- host.innerHTML=sites.map(s=>'<button type="button" class="wr-site-card" onclick="startSiteReport(\''+esc(s.name).replace(/'/g,'&#39;')+'\')"><span class="wr-site-icon">🏢</span><span><strong>'+esc(s.name)+'</strong><small>'+esc(s.kind||'현장별 업무보고')+'</small></span></button>').join('');
+ host.innerHTML=sites.map(s=>'<button type="button" class="wr-site-card" data-site="'+esc(s.name)+'"><span class="wr-site-icon">🏢</span><span><strong>'+esc(s.name)+'</strong><small>'+esc(s.kind||'현장별 업무보고')+'</small></span></button>').join('');
+ host.onclick=e=>{const button=e.target.closest('[data-site]');if(button)startSiteReport(button.dataset.site);};
 }
 function startSiteReport(name){
  setWrEntryType('site');
