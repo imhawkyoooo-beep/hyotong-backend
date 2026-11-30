@@ -416,6 +416,14 @@ const server=http.createServer((req,res)=>{
     if(req.method==='HEAD') return res.end();
     return fs.createReadStream(path.join(ROOT,'public-home.html')).pipe(res);
   }
+  // 공개 홈페이지에서 사용하는 배너 이미지 1개만 비로그인 방문객에게 제공합니다.
+  if(url.pathname==='/public/images/hero-busan-panorama.webp' && (req.method==='GET'||req.method==='HEAD')) {
+    const imageFile=path.join(ROOT,'public','images','hero-busan-panorama.webp');
+    if(!fs.existsSync(imageFile) || !fs.statSync(imageFile).isFile()) return send(res,404,'Not Found');
+    res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'});
+    if(req.method==='HEAD') return res.end();
+    return fs.createReadStream(imageFile).pipe(res);
+  }
   const currentSession=getSessionInfo(req);
   if(!currentSession){ if(req.method==='GET'||req.method==='HEAD') {res.writeHead(302,{Location:'/login.html','Cache-Control':'no-store'});return res.end();} return send(res,401,'로그인이 필요합니다.'); }
   if(url.pathname==='/admin.html' && currentSession.role!=='admin') return send(res,403,'관리자 권한이 필요합니다.');
