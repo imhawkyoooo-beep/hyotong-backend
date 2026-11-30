@@ -303,7 +303,7 @@ function buildPages(){
 }
 
 let wrMeta=null, wrAdmin=false, wrReports=[];
-let wrPage=0, wrMode='all';
+let wrPage=0, wrMode='all', wrTotal=0;
 function setWrMode(mode){
  wrMode=mode;wrPage=0;
  ['All','Site','Staff'].forEach(x=>{const b=$('wrMode'+x);if(b)b.classList.toggle('active',x.toLowerCase()===mode);});
@@ -316,7 +316,7 @@ function renderWrGroupOptions(){
  s.innerHTML=wrMode==='site'?'<option value="">현장 선택</option>':wrMode==='staff'?'<option value="">직원 아이디 선택</option>':'<option value="">전체 보고서</option>';
  vals.forEach(v=>{const o=document.createElement('option');o.value=typeof v==='string'?v:v.name;o.textContent=typeof v==='string'?v:v.name;s.appendChild(o);});
 }
-function changeWrPage(n){const pages=Math.max(1,Math.ceil(wrReports.length/20));wrPage=Math.max(0,Math.min(pages-1,wrPage+n));loadReports();}
+function changeWrPage(n){const pages=Math.max(1,Math.ceil(wrTotal/20));wrPage=Math.max(0,Math.min(pages-1,wrPage+n));loadReports();}
 
 async function wrApi(url,opt){const r=await fetch(url,opt);let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||'업무보고 요청에 실패했습니다.');return d;}
 async function initWorkReports(){const b=document.querySelector('#nav button[data-page="reports"]');try{const me=await wrApi('/api/me');const allowed=me.role==='admin'||(Array.isArray(me.permissions)&&(me.permissions.includes('workReports')||me.permissions.includes('workReportsManage')));if(b)b.hidden=!allowed;if(!allowed)return;wrAdmin=me.role==='admin';try{wrMeta=await wrApi('/api/reports/meta');}catch(e){wrMeta={users:[]};}renderReportFields();renderWrGroupOptions();await loadReports();}catch(e){if(b)b.hidden=true;}}
@@ -333,12 +333,12 @@ async function loadReports(){
   const selected=$('wrGroupValue')?.value||'';
   if(wrMode==='site'&&selected)q.set('site',selected);
   if(wrMode==='staff'&&selected)q.set('author',selected);
-  q.set('limit','500');
+  q.set('limit','20');q.set('offset',String(wrPage*20));
   const d=await wrApi('/api/reports?'+q.toString());
-  wrReports=d.reports||[];
-  const total=wrReports.length,pages=Math.max(1,Math.ceil(total/20));
+  wrReports=d.reports||[];wrTotal=Number(d.total||0);
+  const total=wrTotal,pages=Math.max(1,Math.ceil(total/20));
   wrPage=Math.min(wrPage,pages-1);
-  const rows=wrReports.slice(wrPage*20,(wrPage+1)*20);
+  const rows=wrReports;
   $('wrList').innerHTML=rows.length?'<div class="wr-report-cards">'+rows.map(x=>'<article class="wr-report-card"><div class="wr-report-meta">'+esc(x.date||x.weekStart||'')+' · '+esc(x.typeLabel)+' · '+esc(x.statusLabel)+'</div><button type="button" class="wr-report-open" data-report-id="'+esc(x.id)+'">'+esc(x.title)+'</button><div class="wr-report-author">작성자: '+esc(x.authorName||x.author)+'</div><button type="button" class="btn primary sm" data-report-id="'+esc(x.id)+'">내용 보기</button></article>').join('')+'</div>':'<p class="muted">조건에 맞는 업무보고가 없습니다.</p>';
   $('wrReportCount').textContent='총 '+total+'건';
   $('wrPageLabel').textContent=(wrPage+1)+' / '+pages+' 페이지';
