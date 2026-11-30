@@ -145,9 +145,11 @@ function create({ dataRoot, ctx }) {
     if (DATE_RE.test(f('from'))) rs = rs.filter((r) => day(r) >= f('from'));
     if (DATE_RE.test(f('to'))) rs = rs.filter((r) => day(r) <= f('to'));
     if (f('q')) { const terms = f('q').toLowerCase().split(/\s+/).filter(Boolean); rs = rs.filter((r) => terms.every((t) => haystack(r).includes(t))); }
-    rs = rs.slice().sort((a, b) => (b.urgent - a.urgent) || String(day(b)).localeCompare(day(a)) || String(b.createdAt).localeCompare(a.createdAt));
-    const limit = Math.min(500, Math.max(1, Number(f('limit')) || 200));
-    return { total: rs.length, reports: rs.slice(0, limit).map((r) => { const x = summary(r); delete x.history; return x; }) };
+    rs = rs.slice().sort((a, b) => (b.urgent - a.urgent) || String(day(b)).localeCompare(String(day(a))) || String(b.createdAt).localeCompare(String(a.createdAt)));
+    const total = rs.length;
+    const limit = Math.min(100, Math.max(1, Number(f('limit')) || 20));
+    const offset = Math.min(total, Math.max(0, Number(f('offset')) || 0));
+    return { total, reports: rs.slice(offset, offset + limit).map((r) => { const x = summary(r); delete x.history; return x; }) };
   }
   const haystack = (r) => [r.siteName, r.assignee, r.author, r.staffName, r.dept, r.duty, r.inProgress, r.content, r.consult, r.issues, r.results, r.plan, r.goalText, r.resultText, r.siteStatus, r.nextPlan, (r.sites || []).join(' '), (r.projects || []).join(' '), TYPE_LABEL[r.type], ...(r.comments || []).map((c) => c.text)].filter(Boolean).join(' ').toLowerCase();
 
