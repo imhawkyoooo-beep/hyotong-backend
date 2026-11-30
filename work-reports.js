@@ -122,12 +122,10 @@ function create({ dataRoot, ctx }) {
   function authorName(s) { return s.username; }
 
   function meta(s) {
-    const db = ctx.visibleDb(s);
-    const sites = [];
-    for (const x of db.sales || []) if (x && x.name) sites.push({ id: 'sales:' + x.id, name: String(x.name), kind: '영업·분양 현장', status: x.status || '' });
-    for (const x of db.projects || []) if (x && x.name) sites.push({ id: 'projects:' + x.id, name: String(x.name), kind: '사업', status: x.status || '' });
-    // 직원이 담당자로 지정된 현장(다른 메뉴 권한이 없어도 선택 가능)
-    for (const r of visible(s)) if (r.type === 'site' && !sites.some((x) => x.name === r.siteName)) sites.push({ id: r.siteId || '', name: r.siteName, kind: '보고된 현장', status: '' });
+    // 업무보고 권한이 있는 직원은 사업관리/영업분양 메뉴 권한이 없어도 보고 대상 현장명만 선택할 수 있습니다.
+    // 회사 데이터 전체를 노출하지 않고 현장 ID·이름·분류·상태만 제공합니다.
+    const sites = typeof ctx.reportSites === 'function' ? ctx.reportSites() : [];
+    for (const r of visible(s)) if (r.type === 'site' && !sites.some((x) => x.name === r.siteName)) sites.push({ id: r.siteId || '', name: r.siteName, kind: '기존 보고 현장', status: '' });
     const users = hasWorkReportsAccess(s) ? [ctx.adminUsername(), ...staffAccounts()] : [s.username];
     return { me: { username: s.username, role: s.role }, sites, users, types: TYPE_LABEL, statuses: STATUS_LABEL, today: kstToday() };
   }
