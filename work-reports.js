@@ -137,7 +137,7 @@ function create({ dataRoot, ctx }) {
     if (f('status')) rs = rs.filter((r) => r.status === f('status'));
     if (f('author')) rs = rs.filter((r) => r.author === f('author'));
     if (f('staff')) { const v = f('staff').toLowerCase(); rs = rs.filter((r) => String(r.author).toLowerCase() === v || String(r.staffName || '').toLowerCase().includes(v)); }
-    if (f('site')) rs = rs.filter((r) => r.siteName === f('site') || (r.sites || []).includes(f('site')));
+    if (f('site')) { const v = f('site').toLocaleLowerCase(); rs = rs.filter((r) => String(r.siteName || '').toLocaleLowerCase().includes(v) || (r.sites || []).some((name) => String(name).toLocaleLowerCase().includes(v))); }
     if (f('urgent') === '1') rs = rs.filter((r) => r.urgent);
     const day = (r) => r.date || r.weekStart || '';
     if (DATE_RE.test(f('from'))) rs = rs.filter((r) => day(r) >= f('from'));
