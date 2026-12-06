@@ -28,9 +28,11 @@ const pdfIndex = require('./pdf-index').create({uploadDir:UPLOAD_DIR, indexDir:p
 // [업무보고·뉴스] 기존 data.json 과 분리된 별도 폴더에 저장 (DATA_ROOT/work-reports, DATA_ROOT/news)
 const REPORTS_DIR = path.join(DATA_ROOT, 'work-reports');
 const NEWS_DIR = path.join(DATA_ROOT, 'news');
+// [통장관리] 계좌·거래내역은 DATA_ROOT/bank 에 따로 저장 (data.json 과 분리)
+const BANK_DIR = path.join(DATA_ROOT, 'bank');
 const { unifiedSearch } = require('./unified-search');
 const REQUIRED_DB_KEYS = Object.keys(DEFAULT_DB);
-const PERMISSION_KEYS = ['dashboard','projects','assets','finance','tax','employees','sales','docs','workReports','workReportsManage','secureDocs'];
+const PERMISSION_KEYS = ['dashboard','projects','assets','finance','tax','employees','sales','docs','workReports','workReportsManage','secureDocs','bank'];
 const CATEGORY_PERMISSION = {'사업관리':'projects','부동산자산':'assets','재무자금':'finance','세무회계':'tax','인사':'employees','영업분양':'sales','업무보고':'docs','기타문서':'docs','보안문서':'secureDocs'};
 function permissionsFor(session){ if(session.role==='admin') return [...PERMISSION_KEYS]; const u=findStaff(session.username); return u&&Array.isArray(u.permissions)?[...new Set(u.permissions.filter(k=>PERMISSION_KEYS.includes(k)))]:[]; }
 function canCategory(session,cat){ if(!session) return false; if(session.role==='admin') return true; const p=permissionsFor(session); if(cat==='업무보고') return p.includes('workReports')||p.includes('workReportsManage'); return p.includes(CATEGORY_PERMISSION[cat]||'docs'); }
@@ -183,7 +185,9 @@ function makeAutomaticBackup(reason='scheduled') {
     if(fs.existsSync(UPLOAD_DIR)) fs.cpSync(UPLOAD_DIR,path.join(dir,'uploads'),{recursive:true,errorOnExist:false});
     // [업무보고] 보고서와 첨부도 같은 시점으로 함께 백업 (임시 파일 제외)
     if(fs.existsSync(REPORTS_DIR)) fs.cpSync(REPORTS_DIR,path.join(dir,'work-reports'),{recursive:true,errorOnExist:false,filter:s=>!s.endsWith('.tmp')});
-    fs.writeFileSync(path.join(dir,'BACKUP_INFO.txt'),`효신통합관리 자동 백업\n생성시각: ${new Date().toISOString()}\n유형: ${reason}\n포함: data.json, uploads 폴더, work-reports 폴더(업무보고, 존재하는 경우)\n이 폴더를 삭제하거나 수정하기 전에 별도 복사본을 보관하세요.\n`,'utf8');
+    // [통장관리] 계좌·거래내역도 같은 시점으로 백업 (복원 직전 보관본 폴더는 제외)
+    if(fs.existsSync(BANK_DIR)) fs.cpSync(BANK_DIR,path.join(dir,'bank'),{recursive:true,errorOnExist:false,filter:s=>!s.endsWith('.tmp')&&!path.basename(s).startsWith('before-restore-')});
+    fs.writeFileSync(path.join(dir,'BACKUP_INFO.txt'),`효신통합관리 자동 백업\n생성시각: ${new Date().toISOString()}\n유형: ${reason}\n포함: data.json, uploads 폴더, work-reports 폴더(업무보고, 존재하는 경우), bank 폴더(통장관리, 존재하는 경우)\n이 폴더를 삭제하거나 수정하기 전에 별도 복사본을 보관하세요.\n`,'utf8');
     const backups=fs.readdirSync(BACKUP_DIR,{withFileTypes:true})
       .filter(e=>e.isDirectory()&&e.name.startsWith('auto-'))
       .map(e=>({name:e.name,time:fs.statSync(path.join(BACKUP_DIR,e.name)).mtimeMs}))
@@ -220,6 +224,8 @@ function handleUpload(req,res,url){
 // [업무보고] 권한 검사는 모듈 안에서 세션 기준으로 수행 / [뉴스] 하루 한 번 자동 수집
 const workReports = require('./work-reports').create({dataRoot:DATA_ROOT, ctx:{getSessionInfo, visibleDb, sendJson, readBody, requireSameOrigin, decodeParam, addAudit, adminUsername, staffUsers:()=>staffUsers, hasWorkReportsAccess:(session)=>session?.role==='admin'||permissionsFor(session).some(k=>k==='workReports'||k==='workReportsManage'), hasWorkReportsManageAccess:(session)=>session?.role==='admin'||permissionsFor(session).includes('workReportsManage'), reportSites:()=>{const d=readDb();const out=[];for(const x of d.sales||[])if(x&&x.name)out.push({id:'sales:'+x.id,name:String(x.name),kind:'영업·분양 현장',status:x.status||''});for(const x of d.projects||[])if(x&&x.name&&!out.some(y=>y.name===String(x.name)))out.push({id:'projects:'+x.id,name:String(x.name),kind:'사업',status:x.status||''});return out.sort((a,b)=>a.name.localeCompare(b.name,'ko'));}}});
 const news = require('./news').create({dataRoot:DATA_ROOT});
+// [통장관리] 대표 또는 'bank' 권한을 받은 직원만 사용
+const bank = require('./bank').create({dataRoot:DATA_ROOT, ctx:{getSessionInfo, sendJson, send, readBody, requireSameOrigin, addAudit, hasBankAccess:(session)=>session?.role==='admin'||permissionsFor(session).includes('bank')}});
 const server=http.createServer((req,res)=>{
   const url=new URL(req.url,`http://${req.headers.host||'localhost'}`);
   if(url.pathname==='/api/signup' && req.method==='POST'){
@@ -342,6 +348,7 @@ const server=http.createServer((req,res)=>{
     }
     // [업무보고] 현장별·직원별·주간·승인·통계
     if(url.pathname==='/api/reports'||url.pathname.startsWith('/api/reports/')) return workReports.handle(req,res,url);
+    if(url.pathname.startsWith('/api/bank/')) return bank.handle(req,res,url);
     if(url.pathname==='/api/db'&&req.method==='POST'){
       if(!requireSameOrigin(req,res)) return;
       return readBody(req,20_000_000,(body,tooLarge)=>{
@@ -437,10 +444,16 @@ const server=http.createServer((req,res)=>{
   if(!currentSession){ if(req.method==='GET'||req.method==='HEAD') {res.writeHead(302,{Location:'/login.html','Cache-Control':'no-store'});return res.end();} return send(res,401,'로그인이 필요합니다.'); }
   if(url.pathname==='/admin.html' && currentSession.role!=='admin') return send(res,403,'관리자 권한이 필요합니다.');
   if(req.method!=='GET'&&req.method!=='HEAD') return send(res,405,'Method Not Allowed');
+  // [통장관리] 은행 엑셀 읽기용 라이브러리 (SheetJS, Apache-2.0). 로그인한 사용자에게만 제공
+  if(url.pathname==='/vendor/xlsx.full.min.js') {
+    res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'private, max-age=86400','X-Content-Type-Options':'nosniff'});
+    if(req.method==='HEAD') return res.end();
+    return fs.createReadStream(path.join(ROOT,'vendor','xlsx.full.min.js')).pipe(res);
+  }
   // 화면 파일만 제공 (데이터·비밀번호·백업·첨부 폴더는 직접 접근 불가)
   const requested=(url.pathname==='/erp' || url.pathname==='/erp/')?'index.html':url.pathname==='/'?'index.html':decodeParam(url.pathname.slice(1));
   const file=path.resolve(ROOT,requested);
-  const blocked=[DB_FILE,AUTH_FILE].includes(file)||[UPLOAD_DIR,BACKUP_DIR,REPORTS_DIR,NEWS_DIR].some(d=>file.startsWith(d+path.sep))||/\.(js|ps1|bat|json|tmp)$/i.test(file);
+  const blocked=[DB_FILE,AUTH_FILE].includes(file)||[UPLOAD_DIR,BACKUP_DIR,REPORTS_DIR,NEWS_DIR,BANK_DIR].some(d=>file.startsWith(d+path.sep))||/\.(js|ps1|bat|json|tmp)$/i.test(file);
   if(!file.startsWith(ROOT+path.sep)||blocked||!fs.existsSync(file)||!fs.statSync(file).isFile())return send(res,404,'Not Found');
   const ext=path.extname(file).toLowerCase();const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.webp':'image/webp','.ico':'image/x-icon'};
   res.writeHead(200,{'Content-Type':types[ext]||'application/octet-stream','Cache-Control':'no-store'});if(req.method==='HEAD')return res.end();fs.createReadStream(file).pipe(res);
