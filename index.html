@@ -2379,9 +2379,9 @@ function renderDashboard(){
 }
 
 /* ================= 파일 자동분류 ================= */
-const CATS=['사업관리','부동산자산','재무자금','세무회계','인사','영업분양','업무보고','기타문서'];
-const CAT_LABEL={'사업관리':'사업관리','부동산자산':'부동산 자산','재무자금':'재무·자금','세무회계':'세무·회계','인사':'인사','영업분양':'영업·분양','업무보고':'업무보고','기타문서':'기타 문서'};
-const CAT_PAGE={'사업관리':'projects','부동산자산':'properties','재무자금':'finance','세무회계':'tax','인사':'hr','영업분양':'sales','업무보고':'docs','기타문서':'docs'};
+const CATS=['사업관리','부동산자산','재무자금','세무회계','인사','영업분양','업무보고','기타문서','보안문서'];
+const CAT_LABEL={'사업관리':'사업관리','부동산자산':'부동산 자산','재무자금':'재무·자금','세무회계':'세무·회계','인사':'인사','영업분양':'영업·분양','업무보고':'업무보고','기타문서':'기타 문서','보안문서':'🔒 보안문서'};
+const CAT_PAGE={'사업관리':'projects','부동산자산':'properties','재무자금':'finance','세무회계':'tax','인사':'hr','영업분양':'sales','업무보고':'docs','기타문서':'docs','보안문서':'docs'};
 const RULES={
  '세무회계':['세금','부가세','부가가치세','원천세','원천징수','법인세','소득세','세금계산서','계산서','홈택스','위택스','신고서','납부서','고지서','재무제표','결산','회계','이카운트','지방세','취득세','재산세','종부세','종합부동산세','양도세','양도소득','세무','장부','손익계산서','재무상태표','대차대조표','감가상각','증빙','영수증','세무사'],
  '재무자금':['통장','계좌','잔액','입출금','거래내역','대출','은행','이자','자금','예금','적금','송금','이체','법인카드','카드','어음','상환','여신','차입','입금','출금','현금','자금일보','자금계획','원리금','농협','국민은행','신한','우리은행','하나은행','기업은행','새마을금고'],
@@ -2497,9 +2497,11 @@ async function handleFiles(list){
   }
   await save();
 }
+let currentUserInfo={role:'staff',permissions:[]};
+const canSeeDocCategory=cat=>currentUserInfo.role==='admin'||(Array.isArray(currentUserInfo.permissions)&&currentUserInfo.permissions.includes(({사업관리:'projects',부동산자산:'assets',재무자금:'finance',세무회계:'tax',인사:'employees',영업분양:'sales',업무보고:'workReports',기타문서:'docs',보안문서:'secureDocs'})[cat]||'docs'));
 const fileUrl=(m,dl)=>'/api/file?path='+encodeURIComponent(m.path)+(dl?'&dl=1':'');
 const fmtSize=b=>b>=1048576?(b/1048576).toFixed(1)+'MB':Math.max(1,Math.round((b||0)/1024))+'KB';
-const catSelect=m=>`<select style="width:auto;padding:5px" onchange="changeCat('${esc(m.id)}',this.value)">${CATS.map(c=>`<option value="${c}"${c===m.category?' selected':''}>${CAT_LABEL[c]}</option>`).join('')}</select>`;
+const catSelect=m=>`<select style="width:auto;padding:5px" onchange="changeCat('${esc(m.id)}',this.value)">${CATS.filter(canSeeDocCategory).map(c=>`<option value="${c}"${c===m.category?' selected':''}>${CAT_LABEL[c]}</option>`).join('')}</select>`;
 function fileTable(list,withActions=true){
   if(!list.length) return '<p class="muted">등록된 문서가 없습니다. 파일을 끌어놓으면 자동으로 이곳에 정리됩니다.</p>';
   return `<table><thead><tr><th>파일</th><th>분류</th><th class="num">크기</th><th>등록일</th>${withActions?'<th></th>':''}</tr></thead><tbody>${list.map(m=>`<tr>
@@ -2533,10 +2535,10 @@ async function deleteFile(id){
   db.files=db.files.filter(x=>x!==m); save();
 }
 function renderFiles(){
-  $('catChips').innerHTML=CATS.map(c=>`<span class="chip" onclick="showDocs('${c}')">${CAT_LABEL[c]}<b>${db.files.filter(m=>m.category===c).length}</b></span>`).join('');
+  $('catChips').innerHTML=CATS.filter(canSeeDocCategory).map(c=>`<span class="chip" onclick="showDocs('${c}')">${CAT_LABEL[c]}<b>${db.files.filter(m=>m.category===c).length}</b></span>`).join('');
   for(const [key,m] of Object.entries(MODULES)) $(`files-${key}`).innerHTML=fileTable(db.files.filter(f=>f.category===m.cat).slice().reverse());
   const f=$('docFilter').value, q=$('docSearch').value.trim().toLowerCase();
-  let list=f?db.files.filter(m=>m.category===f):db.files;
+  let list=f?db.files.filter(m=>m.category===f):db.files.filter(m=>canSeeDocCategory(m.category));
   if(q) list=list.filter(m=>[m.name,m.folder||'',m.text||'',(m.reason||[]).join(' ')].join(' ').toLowerCase().includes(q));
   $('docList').innerHTML=fileTable(list.slice().reverse());
   renderSorted();
@@ -2646,7 +2648,7 @@ async function restoreBackup(file){
   catch(e){setStatus('복원 실패: '+e.message,true);}finally{backupPicker.value='';}
 }
 async function logout(){try{await fetch('/api/logout',{method:'POST'});}finally{location.replace('/login.html');}}
-fetch('/api/me').then(r=>r.ok?r.json():null).then(d=>{if(d&&d.role==='admin')document.getElementById('adminLink').style.display='inline-block';}).catch(()=>{});
+fetch('/api/me').then(r=>r.ok?r.json():null).then(d=>{if(d){currentUserInfo=d;if(d.role==='admin')document.getElementById('adminLink').style.display='inline-block';renderFiles();}}).catch(()=>{});
 
 /* ================= 끌어놓기: 화면 어디에 놓아도 자동 분류 ================= */
 let dragDepth=0;
