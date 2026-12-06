@@ -240,7 +240,8 @@ function create({ dataRoot, ctx }) {
       const r = store.reports.find((x) => x.id === m[1]);
       if (!r || !canView(s, r)) return json(res, 404, { ok: false, error: '보고서를 찾을 수 없거나 볼 권한이 없습니다.' });
       const action = m[2] || '';
-      if (isPost && !(isAdmin(s) || (ctx.hasWorkReportsManageAccess && ctx.hasWorkReportsManageAccess(s)) || (action === 'update' && r.author === s.username && r.status !== 'approved'))) return json(res, 403, { ok: false, error: '본인이 작성한 미승인 업무보고만 수정할 수 있습니다.' });
+      const canManageOwnPending = r.author === s.username && r.status !== 'approved';
+      if (isPost && !(isAdmin(s) || (ctx.hasWorkReportsManageAccess && ctx.hasWorkReportsManageAccess(s)) || (['update', 'attach'].includes(action) && canManageOwnPending))) return json(res, 403, { ok: false, error: '본인이 작성한 미승인 업무보고만 수정하거나 첨부할 수 있습니다.' });
       if (!action && req.method === 'GET') return json(res, 200, { ok: true, report: summary(r), links: links(s, r), canEdit: canEdit(s, r), canDownload: isAdmin(s), canReview: isAdmin(s) });
       if (action === 'file' && req.method === 'GET') {
         if (!isAdmin(s)) return json(res, 403, { ok: false, error: '첨부파일 다운로드는 대표자만 가능합니다.' });
