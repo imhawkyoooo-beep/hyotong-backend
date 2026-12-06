@@ -244,7 +244,8 @@ function create({ dataRoot, ctx }) {
       const r = store.reports.find((x) => x.id === m[1]);
       if (!r || !canView(s, r)) return json(res, 404, { ok: false, error: '보고서를 찾을 수 없거나 볼 권한이 없습니다.' });
       const action = m[2] || '';
-      if (isPost && !hasWorkReportsManageAccess(s) && action !== 'comment') return json(res, 403, { ok: false, error: '대표자가 업무보고 관리 권한을 부여한 사람만 변경할 수 있습니다.' });
+      const canAttachWhilePending = action === 'attach' && r.author === s.username && r.status !== 'approved';
+      if (isPost && !hasWorkReportsManageAccess(s) && action !== 'comment' && !canAttachWhilePending) return json(res, 403, { ok: false, error: '대표자가 업무보고 관리 권한을 부여한 사람만 변경할 수 있습니다.' });
       if (!action && req.method === 'GET') return json(res, 200, { ok: true, report: summary(r), links: links(s, r), canEdit: canEdit(s, r), canReview: isAdmin(s) });
       if (action === 'file' && req.method === 'GET') {
         if (!canEdit(s, r)) return json(res, 403, { ok: false, error: '첨부파일 다운로드 권한이 없습니다.' });
@@ -313,7 +314,7 @@ function create({ dataRoot, ctx }) {
         return json(res, 200, { ok: true });
       }
       if (action === 'attach') {
-        if (!canEdit(s, r)) return json(res, 403, { ok: false, error: '첨부 권한이 없습니다.' });
+        if (!(hasWorkReportsManageAccess(s) || (r.author === s.username && r.status !== 'approved'))) return json(res, 403, { ok: false, error: '제출자 본인은 승인 전 보고서에만 첨부할 수 있습니다.' });
         if ((r.attachments || []).length >= MAX_ATTACH_PER_REPORT) return json(res, 400, { ok: false, error: `첨부는 보고서당 ${MAX_ATTACH_PER_REPORT}개까지입니다.` });
         const name = safeFileName(ctx.decodeParam(url.searchParams.get('name')));
         const ext = path.extname(name).toLowerCase();
