@@ -91,8 +91,8 @@ function create({ dataRoot, ctx }) {
   // ---------- 권한 ----------
   const isAdmin = (s) => s && s.role === 'admin';
   const hasWorkReportsAccess = (s) => !!(s && (isAdmin(s) || (ctx.hasWorkReportsAccess && ctx.hasWorkReportsAccess(s))));
-  const canView = (s, r) => !r.deleted && (isAdmin(s) || r.author === s.username || (r.type === 'site' && r.assignee && r.assignee === s.username));
-  const canEdit = (s, r) => !r.deleted && !!(s && (isAdmin(s) || (ctx.hasWorkReportsManageAccess && ctx.hasWorkReportsManageAccess(s)) || (r.author === s.username && r.status !== 'approved')));
+  const canView = (s, r) => !r.deleted && (isAdmin(s) || hasWorkReportsAccess(s) || r.author === s.username);
+  const canEdit = (s, r) => !r.deleted && !!(s && (isAdmin(s) || (r.status !== 'approved' && ((ctx.hasWorkReportsManageAccess && ctx.hasWorkReportsManageAccess(s)) || r.author === s.username))));
   const visible = (s) => store.reports.filter((r) => canView(s, r));
 
   function summary(r) {
@@ -174,7 +174,7 @@ function create({ dataRoot, ctx }) {
 
   function stats(s, month) {
     const m = /^\d{4}-\d{2}$/.test(month) ? month : kstToday().slice(0, 7);
-    const rs = hasWorkReportsAccess(s) ? store.reports.filter((r) => !r.deleted) : [];
+    const rs = hasWorkReportsAccess(s) ? store.reports.filter((r) => !r.deleted) : visible(s);
     const inMonth = rs.filter((r) => String(r.date || r.weekStart || '').startsWith(m));
     const byStaff = {};
     for (const r of inMonth) {
@@ -212,7 +212,6 @@ function create({ dataRoot, ctx }) {
     const s = ctx.getSessionInfo(req);
     if (!s) return json(res, 401, { ok: false, error: 'login_required' });
     const p = url.pathname.replace(/\/+$/, '');
-    if (!hasWorkReportsAccess(s)) return json(res, 403, { ok: false, error: '대표이사가 업무보고 권한을 지정한 직원만 이용할 수 있습니다.' });
     const m = p.match(/^\/api\/reports\/(r_[a-z0-9]+)(?:\/([a-z]+))?$/);
     const isPost = req.method === 'POST';
     if (isPost && !ctx.requireSameOrigin(req, res)) return;
@@ -242,9 +241,9 @@ function create({ dataRoot, ctx }) {
       if (!r || !canView(s, r)) return json(res, 404, { ok: false, error: '보고서를 찾을 수 없거나 볼 권한이 없습니다.' });
       const action = m[2] || '';
       if (isPost && !(isAdmin(s) || (ctx.hasWorkReportsManageAccess && ctx.hasWorkReportsManageAccess(s)) || (action === 'update' && r.author === s.username && r.status !== 'approved'))) return json(res, 403, { ok: false, error: '본인이 작성한 미승인 업무보고만 수정할 수 있습니다.' });
-      if (!action && req.method === 'GET') return json(res, 200, { ok: true, report: summary(r), links: links(s, r), canEdit: canEdit(s, r), canReview: isAdmin(s) });
+      if (!action && req.method === 'GET') return json(res, 200, { ok: true, report: summary(r), links: links(s, r), canEdit: canEdit(s, r), canDownload: isAdmin(s), canReview: isAdmin(s) });
       if (action === 'file' && req.method === 'GET') {
-        if (!canEdit(s, r)) return json(res, 403, { ok: false, error: '첨부파일 다운로드 권한이 없습니다.' });
+        if (!isAdmin(s)) return json(res, 403, { ok: false, error: '첨부파일 다운로드는 대표자만 가능합니다.' });
         const a = (r.attachments || []).find((x) => x.id === url.searchParams.get('att'));
         if (!a || !ATT_RE.test(a.id)) return json(res, 404, { ok: false, error: '첨부파일을 찾을 수 없습니다.' });
         const f = path.join(filesDir, r.id, a.stored);
@@ -295,7 +294,8 @@ function create({ dataRoot, ctx }) {
         return json(res, 200, { ok: true, report: summary(r) });
       }
       if (action === 'urgent') {
-        if (!hasWorkReportsAccess(s)) return json(res, 403, { ok: false, error: '업무보고 권한이 없습니다.' });
+        if (!isAdmin(s) && !(ctx.hasWorkReportsManageAccess && ctx.hasWorkReportsManageAccess(s))) return json(res, 403, { ok: false, error: '업무보고 관리 권한이 필요합니다.' });
+        if (r.status === 'approved' && !isAdmin(s)) return json(res, 403, { ok: false, error: '승인된 보고서는 변경할 수 없습니다.' });
         const body = await readJson(req, 2000);
         const v = body.urgent === true; if (r.urgent === v) return json(res, 200, { ok: true, report: summary(r) });
         r.history.push({ at: now, by: s.username, action: 'urgent', before: { urgent: !!r.urgent } }); r.urgent = v; r.updatedAt = now;
@@ -303,7 +303,7 @@ function create({ dataRoot, ctx }) {
         return json(res, 200, { ok: true, report: summary(r) });
       }
       if (action === 'delete') {
-        if (!hasWorkReportsAccess(s)) return json(res, 403, { ok: false, error: '업무보고 삭제 권한이 없습니다.' });
+        if (!isAdmin(s) && (!(ctx.hasWorkReportsManageAccess && ctx.hasWorkReportsManageAccess(s)) || r.status === 'approved')) return json(res, 403, { ok: false, error: '승인된 보고서는 삭제할 수 없으며, 업무보고 관리 권한이 필요합니다.' });
         r.deleted = true; r.deletedAt = now; r.deletedBy = s.username; r.history.push({ at: now, by: s.username, action: 'delete' });
         persist(); ctx.addAudit(s.username, 'report-delete', r.id, '삭제 표시(기록 보존)');
         return json(res, 200, { ok: true });
