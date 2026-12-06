@@ -219,9 +219,9 @@ ul.alerts li.ok{background:#eff8f2}
       <button class="btn" onclick="backupPicker.click()">♻ 백업 복원</button>
     </div>
     <section id="secureFolderPanel" class="panel" hidden style="background:#f8fcf9;border:1px solid #dce9e2">
-      <div class="toolbar"><strong id="secureFolderHeading">🔒 보안문서 폴더</strong><span class="grow"></span><button class="btn" id="secureFolderBack" onclick="backToSecureFolders()" hidden>← 폴더 목록</button></div>
+      <div class="toolbar"><strong id="secureFolderHeading">🔒 보안문서</strong><span class="grow"></span><button class="btn" id="secureFolderBack" onclick="backToSecureFolders()" hidden>← 폴더 목록</button></div>
       <div id="secureFolderGrid" class="cards"></div>
-      <p class="muted" id="secureFolderNote">폴더 이름은 임시로 지정했습니다. 추후 대표자 요청에 따라 변경할 수 있습니다.</p>
+      <p class="muted" id="secureFolderNote">대표자만 문서를 등록·관리할 수 있습니다. 열람 권한은 관리자 화면에서 지정할 수 있습니다.</p>
     </section>
     <div class="tablewrap" id="docList"></div>
     <p class="muted">백업 복원은 현재 업무자료를 백업 내용으로 교체합니다(복원 전 자료는 서버 backups 폴더에 자동 보관). 첨부파일 실물은 서버가 6시간마다, 그리고 종료할 때 backups 폴더에 자동 백업합니다.</p>
@@ -230,6 +230,7 @@ ul.alerts li.ok{background:#eff8f2}
 </main>
 <input id="filePick" type="file" multiple hidden>
 <input id="folderPick" type="file" webkitdirectory multiple hidden>
+<input id="secureFolderFilePick" type="file" multiple hidden>
 <input id="backupPicker" type="file" accept=".json,application/json" hidden>
 <div id="dropOverlay">📂 폴더나 파일을 여기에 놓으면 자동으로 분류해서 정리합니다</div>
 <div id="serverStatus" hidden></div>
@@ -2504,7 +2505,7 @@ async function handleFiles(list){
 }
 let currentUserInfo={role:'staff',permissions:[]};
 const canSeeDocCategory=cat=>currentUserInfo.role==='admin'||(Array.isArray(currentUserInfo.permissions)&&currentUserInfo.permissions.includes(({사업관리:'projects',부동산자산:'assets',재무자금:'finance',세무회계:'tax',인사:'employees',영업분양:'sales',업무보고:'workReports',기타문서:'docs',보안문서:'secureDocs'})[cat]||'docs'));
-const SECURE_DOCUMENT_FOLDERS=['보안 폴더 1','보안 폴더 2','보안 폴더 3','보안 폴더 4','보안 폴더 5'];
+const SECURE_DOCUMENT_FOLDERS=['용역계약서','금전소비대차','임대차계약서','개인정보문서','회사1급보안문서'];
 let selectedSecureFolder='';
 const fileUrl=(m,dl)=>'/api/file?path='+encodeURIComponent(m.path)+(dl?'&dl=1':'');
 const fmtSize=b=>b>=1048576?(b/1048576).toFixed(1)+'MB':Math.max(1,Math.round((b||0)/1024))+'KB';
@@ -2550,10 +2551,10 @@ function renderFiles(){
   if(isSecureView){
     $('secureFolderHeading').textContent=selectedSecureFolder?'🔒 보안문서 / '+selectedSecureFolder:'🔒 보안문서 내부 폴더';
     $('secureFolderBack').hidden=!selectedSecureFolder;
-    $('secureFolderNote').textContent='폴더 이름은 임시로 지정했습니다. 추후 대표자 요청에 따라 변경할 수 있습니다.';
+    $('secureFolderNote').textContent=selectedSecureFolder?'선택한 폴더의 문서 목록은 아래에서 확인할 수 있습니다.':'각 폴더를 선택하면 문서 목록과 등록 기능이 열립니다. 보안문서 등록·관리는 대표자만 가능합니다.';
     $('secureFolderGrid').innerHTML=selectedSecureFolder
-      ? '<div class="panel" style="grid-column:1/-1;margin:0"><strong>📁 '+esc(selectedSecureFolder)+'</strong><p class="muted">현재 비어 있는 폴더입니다. 폴더 제목은 추후 지정하실 수 있습니다.</p></div>'
-      : SECURE_DOCUMENT_FOLDERS.map((name,i)=>`<button class="card" style="text-align:left;border:1px solid #dce9e2" onclick="openSecureFolder(${i})"><div class="label">🔒 보안문서</div><div class="value" style="font-size:18px">📁 ${name}</div><div class="sub">폴더 열기</div></button>`).join('');
+      ? `<div class="panel" style="grid-column:1/-1;margin:0"><div class="toolbar"><strong>📁 ${esc(selectedSecureFolder)}</strong><span class="grow"></span>${currentUserInfo.role==='admin'?'<button class="btn primary" onclick="$(\'secureFolderFilePick\').click()">＋ 이 폴더에 문서 등록</button>':''}</div><p class="muted">이 폴더에 저장된 문서는 보안문서 권한이 있는 사용자만 열람할 수 있습니다.</p></div>`
+      : SECURE_DOCUMENT_FOLDERS.map((name,i)=>`<button class="card" style="text-align:left;border:1px solid #dce9e2" onclick="openSecureFolder(${i})"><div class="label">🔒 보안문서</div><div class="value" style="font-size:18px">📁 ${esc(name)}</div><div class="sub">폴더 열기 · 문서 ${db.files.filter(m=>m.category==='보안문서'&&String(m.path||'').startsWith('보안문서/'+name+'/')).length}개</div></button>`).join('');
   }else selectedSecureFolder='';
   for(const [key,m] of Object.entries(MODULES)) $(`files-${key}`).innerHTML=fileTable(db.files.filter(f=>f.category===m.cat).slice().reverse());
   const f=$('docFilter').value, q=$('docSearch').value.trim().toLowerCase();
@@ -2566,6 +2567,22 @@ function renderFiles(){
 function showDocs(cat){$('docFilter').value=cat;if(cat!=='보안문서')selectedSecureFolder='';goPage('docs');renderFiles();}
 function openSecureFolder(index){if(!Number.isInteger(index)||index<0||index>=SECURE_DOCUMENT_FOLDERS.length||!canSeeDocCategory('보안문서'))return;selectedSecureFolder=SECURE_DOCUMENT_FOLDERS[index];renderFiles();}
 function backToSecureFolders(){selectedSecureFolder='';renderFiles();}
+async function uploadSecureFiles(list){
+  const folder=selectedSecureFolder;
+  if(currentUserInfo.role!=='admin'||!SECURE_DOCUMENT_FOLDERS.includes(folder)){setStatus('보안문서는 대표자만 등록할 수 있습니다.',true);return;}
+  const files=[...list||[]];
+  if(!files.length)return;
+  for(const f of files){
+    if(f.size>100*1024*1024){setStatus(f.name+' : 파일은 100MB 이하만 등록할 수 있습니다.',true);continue;}
+    try{
+      const r=await api(`/api/upload?name=${encodeURIComponent(f.name)}&category=${encodeURIComponent('보안문서')}&folder=${encodeURIComponent(folder)}`,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f});
+      const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||'등록 실패');
+      const text=(await extractText(f)).replace(/\\s+/g,' ').trim();
+      db.files.push({id:uid(),name:f.name,folder,path:j.path,category:'보안문서',size:f.size,date:new Date().toISOString(),reason:[],text:text.slice(0,4000),auto:false});
+    }catch(e){setStatus(f.name+' 등록 실패: '+(e.message||'서버 연결을 확인하세요.'),true);}
+  }
+  await save();renderFiles();setStatus('선택한 보안 폴더에 문서 등록을 마쳤습니다.');
+}
 
 /* ================= 통합검색 ================= */
 function hl(s,terms){let out=esc(s);for(const t of terms){if(!t)continue;out=out.replace(new RegExp(esc(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),m=>`<mark>${m}</mark>`)}return out}
@@ -2688,6 +2705,7 @@ $('docDrop').onclick=()=>filePick.click();
 $('docDrop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();filePick.click()}};
 filePick.onchange=e=>{handleFiles(e.target.files);e.target.value=''};
 folderPick.onchange=e=>{handleFiles(e.target.files);e.target.value=''};
+$('secureFolderFilePick').onchange=e=>{uploadSecureFiles(e.target.files);e.target.value=''};
 backupPicker.onchange=e=>restoreBackup(e.target.files[0]);
 $('q').addEventListener('input',runSearch);
 for(const key of Object.keys(MODULES)) $(`form-${key}`).addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();saveRecord(key)}});
