@@ -318,6 +318,32 @@ const server=http.createServer((req,res)=>{
   if(url.pathname==='/api/public/news' && req.method==='GET') return sendJson(res,200,{ok:true,...news.view(false)});
   if(url.pathname.startsWith('/api/')){
     if(!requireAuth(req,res)) return;
+    // [통장관리] 계좌 원본은 일반 업무 DB와 분리하고 대표자 세션만 접근 허용
+    if(url.pathname==='/api/admin/bank-accounts' && req.method==='GET'){
+      if(getSessionInfo(req).role!=='admin') return sendJson(res,403,{ok:false,error:'대표자만 계좌정보를 열람할 수 있습니다.'});
+      const file=path.join(DATA_ROOT,'bank-accounts.json');
+      let accounts=[];try{accounts=JSON.parse(fs.readFileSync(file,'utf8'));if(!Array.isArray(accounts))throw new Error('invalid');}catch(err){if(fs.existsSync(file))return sendJson(res,500,{ok:false,error:'계좌자료를 읽지 못했습니다. 기존 자료는 유지됩니다.'});}
+      return sendJson(res,200,{ok:true,accounts});
+    }
+    if(url.pathname==='/api/admin/bank-accounts' && req.method==='POST'){
+      if(getSessionInfo(req).role!=='admin') return sendJson(res,403,{ok:false,error:'대표자만 계좌정보를 등록할 수 있습니다.'});
+      if(!requireSameOrigin(req,res)) return;
+      return readBody(req,2_000_000,(body,tooLarge)=>{
+        if(tooLarge) return sendJson(res,413,{ok:false,error:'계좌자료가 너무 큽니다.'});
+        let d;try{d=JSON.parse(body||'{}')}catch{return sendJson(res,400,{ok:false,error:'JSON 형식이 올바르지 않습니다.'});}
+        if(d.replace!==true || !Array.isArray(d.accounts) || d.accounts.length>500) return sendJson(res,400,{ok:false,error:'교체 확인 또는 계좌자료 형식이 올바르지 않습니다.'});
+        const accounts=d.accounts.map((x,i)=>({id:String(x.id||('bank-'+(i+1))),company:String(x.company||'').trim().slice(0,100),bank:String(x.bank||'').trim().slice(0,80),account:String(x.account||'').trim().slice(0,100),note:String(x.note||'').trim().slice(0,500)}));
+        if(accounts.some(x=>!x.company||!x.bank||!x.account)) return sendJson(res,400,{ok:false,error:'법인명·은행명·계좌번호가 없는 항목이 있습니다.'});
+        const file=path.join(DATA_ROOT,'bank-accounts.json');
+        try{
+          fs.mkdirSync(BACKUP_DIR,{recursive:true});
+          if(fs.existsSync(file)){const stamp=new Date().toISOString().replace(/[:.]/g,'-');fs.copyFileSync(file,path.join(BACKUP_DIR,'bank-accounts-before-'+stamp+'.json'));}
+          const tmp=file+'.tmp';fs.writeFileSync(tmp,JSON.stringify(accounts,null,2),{encoding:'utf8',mode:0o600});fs.chmodSync(tmp,0o600);fs.renameSync(tmp,file);fs.chmodSync(file,0o600);
+          addAudit(adminUsername(),'bank_accounts_import','bank-accounts',String(accounts.length));
+          return sendJson(res,200,{ok:true,count:accounts.length});
+        }catch(err){console.error('계좌자료 저장 실패:',err.message);return sendJson(res,500,{ok:false,error:'계좌자료 저장에 실패했습니다. 기존 자료를 확인하세요.'});}
+      });
+    }
     if(url.pathname==='/api/db'&&req.method==='GET') { const session=getSessionInfo(req); return sendJson(res,200,visibleDb(session)); }
     // [PDF 본문 검색] 읽기 전용. visibleDb()가 권한 있는 분류의 파일만 돌려주므로 권한 밖 문서는 검색되지 않음
     if(url.pathname==='/api/search'&&req.method==='GET') {

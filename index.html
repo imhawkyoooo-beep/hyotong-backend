@@ -285,7 +285,7 @@ const MODULES={
   {k:'revenue',l:'예상수익',t:'money'},{k:'end',l:'분양마감일',t:'date'},{k:'memo',l:'메모',t:'memo'}],
   calc:[{l:'계약률',f:x=>num(x.units)?(num(x.contracts)/num(x.units)*100).toFixed(1)+'%':'-'}]}
 };
-const NAV=[['dashboard','대표 대시보드'],...Object.values(MODULES).map(m=>[m.page,m.title]),['reports','업무보고'],['docs','문서']];
+const NAV=[['dashboard','대표 대시보드'],...Object.values(MODULES).map(m=>[m.page,m.title]),['bankAccounts','통장관리'],['reports','업무보고'],['docs','문서']];
 const editing={}; // 모듈별 수정 중인 항목 id
 
 /* ================= 화면 만들기 ================= */
@@ -306,8 +306,40 @@ function buildPages(){
     <div class="panel"><h3>📁 ${m.title} 관련 문서</h3><div class="tablewrap" id="files-${key}"></div></div>`;
     docs.before(s);
   }
+  const bank=document.createElement('section');bank.id='bankAccounts';bank.className='page';
+  bank.innerHTML=`<h2 class="title">통장관리</h2>
+    <div class="panel"><div class="toolbar"><strong>법인별 은행 및 계좌 현황</strong><span class="grow"></span><span id="bankCount" class="muted">불러오는 중…</span></div>
+      <p class="muted">이 화면은 대표자 계정에서만 열람할 수 있습니다. 계좌 원본은 일반 재무·자금 자료와 분리 저장됩니다.</p>
+      <div class="toolbar"><input id="bankSearch" type="search" placeholder="법인명·은행명·현장 용도 검색" oninput="renderBankAccounts()"><span class="grow"></span><label class="btn" for="bankJsonFile">계좌자료 JSON 가져오기</label><input id="bankJsonFile" type="file" accept=".json,application/json" hidden onchange="importBankAccounts(this.files[0]);this.value=''"></div>
+      <p id="bankMsg" class="muted"></p><div class="tablewrap" id="bankTable"></div>
+    </div>`;
+  docs.before(bank);
 }
-
+let bankAccounts=[];
+async function bankApi(url,opt){const r=await fetch(url,opt);let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||'통장관리 요청에 실패했습니다.');return d;}
+async function initBankAccounts(){
+ const b=document.querySelector('#nav button[data-page="bankAccounts"]');
+ try{const me=await bankApi('/api/me');if(me.role!=='admin'){if(b)b.hidden=true;return;}if(b)b.hidden=false;await loadBankAccounts();}
+ catch(e){if(b)b.hidden=true;}
+}
+async function loadBankAccounts(){
+ try{const d=await bankApi('/api/admin/bank-accounts');bankAccounts=d.accounts||[];renderBankAccounts();}
+ catch(e){$('bankMsg').textContent=e.message;}
+}
+function renderBankAccounts(){
+ const q=($('bankSearch')?.value||'').trim().toLowerCase();
+ const rows=bankAccounts.filter(x=>[x.company,x.bank,x.account,x.note].join(' ').toLowerCase().includes(q));
+ $('bankCount').textContent='총 '+bankAccounts.length+'개 계좌';
+ $('bankTable').innerHTML=rows.length?'<table><thead><tr><th>법인명</th><th>은행명</th><th>계좌번호</th><th>비고·사용 현장</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.company)+'</td><td>'+esc(x.bank)+'</td><td class="num">'+esc(x.account)+'</td><td>'+esc(x.note||'-')+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">검색 결과가 없습니다.</p>';
+}
+async function importBankAccounts(file){
+ if(!file)return;
+ if(!confirm('기존 통장관리 목록을 새 파일의 내용으로 교체할까요? 기존 목록은 서버 백업에 보관됩니다.'))return;
+ try{const raw=await file.text();const parsed=JSON.parse(raw);const accounts=Array.isArray(parsed)?parsed:parsed.accounts;if(!Array.isArray(accounts))throw Error('accounts 배열을 찾을 수 없습니다.');
+ const d=await bankApi('/api/admin/bank-accounts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({replace:true,accounts})});
+ $('bankMsg').textContent=d.count+'개 계좌를 등록했습니다.';await loadBankAccounts();
+ }catch(e){$('bankMsg').textContent='가져오기 실패: '+e.message;}
+}
 let wrMeta=null, wrAdmin=false, wrReports=[];
 let wrPage=0, wrMode='all', wrTotal=0;
 function setWrMode(mode){
@@ -2718,6 +2750,7 @@ setInterval(()=>{if(lastDailyWisdomDate!==getKoreanDateInfo().key)showDailyWisdo
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&lastDailyWisdomDate!==getKoreanDateInfo().key)showDailyWisdom();});
 loadDashboardNews();
 initWorkReports();
+initBankAccounts();
 </script>
 </body>
 </html>
