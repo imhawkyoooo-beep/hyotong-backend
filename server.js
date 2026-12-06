@@ -20,7 +20,7 @@ const DEFAULT_DB = {projects:[],assets:[],finance:[],tax:[],employees:[],sales:[
 fs.mkdirSync(UPLOAD_DIR, {recursive:true});
 fs.mkdirSync(BACKUP_DIR, {recursive:true});
 // 보안문서 내부 기본 폴더 5개: 추후 대표자가 원하는 이름으로 변경할 수 있습니다.
-const SECURE_DOCUMENT_FOLDERS = ['보안 폴더 1','보안 폴더 2','보안 폴더 3','보안 폴더 4','보안 폴더 5'];
+const SECURE_DOCUMENT_FOLDERS = ['용역계약서','금전소비대차','임대차계약서','개인정보문서','회사1급보안문서'];
 for(const folder of SECURE_DOCUMENT_FOLDERS) fs.mkdirSync(path.join(UPLOAD_DIR,'보안문서',folder),{recursive:true});
 // [PDF 본문 검색] 색인은 DATA_ROOT/search-index 에만 저장 (uploads·data.json 은 읽기만 함)
 // 서버는 새로 업로드된 PDF만 자동 색인. 기존 PDF는 관리자가 Render Shell 에서 `node reindex.js` 로 직접 배치 실행
@@ -198,17 +198,22 @@ function handleUpload(req,res,url){
   const name=safeName(decodeParam(url.searchParams.get('name')));
   const reqCat=decodeParam(url.searchParams.get('category'));
   const cat=CATEGORIES.includes(reqCat)?reqCat:'기타문서';
-  const session=getSessionInfo(req); if(!session||!canManageCategory(session,cat)) return sendJson(res,403,{ok:false,error:cat==='보안문서'?'보안문서 등록은 대표자만 할 수 있습니다.':'이 문서 분류에 대한 접근 권한이 없습니다.'});
-  const dir=path.join(UPLOAD_DIR,cat);
+  const folder=decodeParam(url.searchParams.get('folder'));
+  const session=getSessionInfo(req);
+  if(!session||!canManageCategory(session,cat)) return sendJson(res,403,{ok:false,error:cat==='보안문서'?'보안문서 등록은 대표자만 할 수 있습니다.':'이 문서 분류에 대한 접근 권한이 없습니다.'});
+  if(cat==='보안문서' && (session.role!=='admin'||!SECURE_DOCUMENT_FOLDERS.includes(folder))) return sendJson(res,403,{ok:false,error:'보안문서는 대표자가 지정된 하위 폴더에만 등록할 수 있습니다.'});
+  if(cat!=='보안문서' && folder) return sendJson(res,400,{ok:false,error:'일반 문서에는 하위 폴더를 지정할 수 없습니다.'});
+  const dir=folder?path.join(UPLOAD_DIR,cat,folder):path.join(UPLOAD_DIR,cat);
   fs.mkdirSync(dir,{recursive:true});
   const stored=Date.now()+'_'+crypto.randomBytes(4).toString('hex')+'_'+name;
   const dest=path.join(dir,stored);
+  const rel=folder?cat+'/'+folder+'/'+stored:cat+'/'+stored;
   const stream=fs.createWriteStream(dest,{flags:'wx'}); let size=0, failed=false;
   const fail=(code,error)=>{ if(failed) return; failed=true; stream.destroy(); fs.rm(dest,{force:true},()=>{}); if(!res.headersSent) sendJson(res,code,{ok:false,error}); };
   req.on('data',c=>{ size+=c.length; if(size>MAX_UPLOAD){ fail(413,'파일은 100MB 이하만 업로드할 수 있습니다.'); req.unpipe(stream); req.resume(); } });
   req.on('aborted',()=>fail(400,'업로드가 중단되었습니다.'));
   stream.on('error',()=>fail(500,'파일 저장에 실패했습니다.'));
-  stream.on('finish',()=>{ if(!failed){ sendJson(res,201,{ok:true,path:cat+'/'+stored,size}); pdfIndex.enqueue(cat+'/'+stored); } });
+  stream.on('finish',()=>{ if(!failed){ sendJson(res,201,{ok:true,path:rel,size}); pdfIndex.enqueue(rel); } });
   req.pipe(stream);
 }
 
