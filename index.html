@@ -2577,7 +2577,7 @@ async function uploadSecureFiles(list){
     try{
       const r=await api(`/api/upload?name=${encodeURIComponent(f.name)}&category=${encodeURIComponent('보안문서')}&folder=${encodeURIComponent(folder)}`,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f});
       const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||'등록 실패');
-      const text=(await extractText(f)).replace(/\\s+/g,' ').trim();
+      const text=(await extractText(f)).replace(/\s+/g,' ').trim();
       db.files.push({id:uid(),name:f.name,folder,path:j.path,category:'보안문서',size:f.size,date:new Date().toISOString(),reason:[],text:text.slice(0,4000),auto:false});
     }catch(e){setStatus(f.name+' 등록 실패: '+(e.message||'서버 연결을 확인하세요.'),true);}
   }
