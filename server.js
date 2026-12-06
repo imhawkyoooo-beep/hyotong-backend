@@ -195,7 +195,7 @@ function handleUpload(req,res,url){
   const name=safeName(decodeParam(url.searchParams.get('name')));
   const reqCat=decodeParam(url.searchParams.get('category'));
   const cat=CATEGORIES.includes(reqCat)?reqCat:'기타문서';
-  const session=getSessionInfo(req); if(!session||!canManageCategory(session,cat)) return sendJson(res,403,{ok:false,error:'보안문서 등록은 대표자만 할 수 있습니다.'});
+  const session=getSessionInfo(req); if(!session||!canManageCategory(session,cat)) return sendJson(res,403,{ok:false,error:cat==='보안문서'?'보안문서 등록은 대표자만 할 수 있습니다.':'이 문서 분류에 대한 접근 권한이 없습니다.'});
   const dir=path.join(UPLOAD_DIR,cat);
   fs.mkdirSync(dir,{recursive:true});
   const stored=Date.now()+'_'+crypto.randomBytes(4).toString('hex')+'_'+name;
