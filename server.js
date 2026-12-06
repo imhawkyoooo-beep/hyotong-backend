@@ -339,7 +339,7 @@ const server=http.createServer((req,res)=>{
           fs.mkdirSync(BACKUP_DIR,{recursive:true});
           if(fs.existsSync(file)){const stamp=new Date().toISOString().replace(/[:.]/g,'-');fs.copyFileSync(file,path.join(BACKUP_DIR,'bank-accounts-before-'+stamp+'.json'));}
           const tmp=file+'.tmp';fs.writeFileSync(tmp,JSON.stringify(accounts,null,2),{encoding:'utf8',mode:0o600});fs.chmodSync(tmp,0o600);fs.renameSync(tmp,file);fs.chmodSync(file,0o600);
-          addAudit('bank_accounts_import',{count:accounts.length});
+          addAudit(adminUsername(),'bank_accounts_import','bank-accounts',String(accounts.length));
           return sendJson(res,200,{ok:true,count:accounts.length});
         }catch(err){console.error('계좌자료 저장 실패:',err.message);return sendJson(res,500,{ok:false,error:'계좌자료 저장에 실패했습니다. 기존 자료를 확인하세요.'});}
       });
