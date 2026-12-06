@@ -218,6 +218,11 @@ ul.alerts li.ok{background:#eff8f2}
       <button class="btn" onclick="downloadBackup()">💾 업무자료 백업 내려받기</button>
       <button class="btn" onclick="backupPicker.click()">♻ 백업 복원</button>
     </div>
+    <section id="secureFolderPanel" class="panel" hidden style="background:#f8fcf9;border:1px solid #dce9e2">
+      <div class="toolbar"><strong id="secureFolderHeading">🔒 보안문서 폴더</strong><span class="grow"></span><button class="btn" id="secureFolderBack" onclick="backToSecureFolders()" hidden>← 폴더 목록</button></div>
+      <div id="secureFolderGrid" class="cards"></div>
+      <p class="muted" id="secureFolderNote">폴더 이름은 임시로 지정했습니다. 추후 대표자 요청에 따라 변경할 수 있습니다.</p>
+    </section>
     <div class="tablewrap" id="docList"></div>
     <p class="muted">백업 복원은 현재 업무자료를 백업 내용으로 교체합니다(복원 전 자료는 서버 backups 폴더에 자동 보관). 첨부파일 실물은 서버가 6시간마다, 그리고 종료할 때 backups 폴더에 자동 백업합니다.</p>
   </div>
@@ -2499,6 +2504,8 @@ async function handleFiles(list){
 }
 let currentUserInfo={role:'staff',permissions:[]};
 const canSeeDocCategory=cat=>currentUserInfo.role==='admin'||(Array.isArray(currentUserInfo.permissions)&&currentUserInfo.permissions.includes(({사업관리:'projects',부동산자산:'assets',재무자금:'finance',세무회계:'tax',인사:'employees',영업분양:'sales',업무보고:'workReports',기타문서:'docs',보안문서:'secureDocs'})[cat]||'docs'));
+const SECURE_DOCUMENT_FOLDERS=['보안 폴더 1','보안 폴더 2','보안 폴더 3','보안 폴더 4','보안 폴더 5'];
+let selectedSecureFolder='';
 const fileUrl=(m,dl)=>'/api/file?path='+encodeURIComponent(m.path)+(dl?'&dl=1':'');
 const fmtSize=b=>b>=1048576?(b/1048576).toFixed(1)+'MB':Math.max(1,Math.round((b||0)/1024))+'KB';
 const canManageDocCategory=cat=>currentUserInfo.role==='admin'||cat!=='보안문서';
@@ -2537,14 +2544,28 @@ async function deleteFile(id){
 }
 function renderFiles(){
   $('catChips').innerHTML=CATS.filter(canSeeDocCategory).map(c=>`<span class="chip" onclick="showDocs('${c}')">${CAT_LABEL[c]}<b>${db.files.filter(m=>m.category===c).length}</b></span>`).join('');
+  const securePanel=$('secureFolderPanel');
+  const isSecureView=$('docFilter').value==='보안문서'&&canSeeDocCategory('보안문서');
+  securePanel.hidden=!isSecureView;
+  if(isSecureView){
+    $('secureFolderHeading').textContent=selectedSecureFolder?'🔒 보안문서 / '+selectedSecureFolder:'🔒 보안문서 내부 폴더';
+    $('secureFolderBack').hidden=!selectedSecureFolder;
+    $('secureFolderNote').textContent='폴더 이름은 임시로 지정했습니다. 추후 대표자 요청에 따라 변경할 수 있습니다.';
+    $('secureFolderGrid').innerHTML=selectedSecureFolder
+      ? '<div class="panel" style="grid-column:1/-1;margin:0"><strong>📁 '+esc(selectedSecureFolder)+'</strong><p class="muted">현재 비어 있는 폴더입니다. 폴더 제목은 추후 지정하실 수 있습니다.</p></div>'
+      : SECURE_DOCUMENT_FOLDERS.map((name,i)=>`<button class="card" style="text-align:left;border:1px solid #dce9e2" onclick="openSecureFolder(${i})"><div class="label">🔒 보안문서</div><div class="value" style="font-size:18px">📁 ${name}</div><div class="sub">폴더 열기</div></button>`).join('');
+  }else selectedSecureFolder='';
   for(const [key,m] of Object.entries(MODULES)) $(`files-${key}`).innerHTML=fileTable(db.files.filter(f=>f.category===m.cat).slice().reverse());
   const f=$('docFilter').value, q=$('docSearch').value.trim().toLowerCase();
   let list=f?db.files.filter(m=>m.category===f):db.files.filter(m=>canSeeDocCategory(m.category));
+  if(f==='보안문서'&&selectedSecureFolder) list=list.filter(m=>String(m.path||'').startsWith('보안문서/'+selectedSecureFolder+'/'));
   if(q) list=list.filter(m=>[m.name,m.folder||'',m.text||'',(m.reason||[]).join(' ')].join(' ').toLowerCase().includes(q));
   $('docList').innerHTML=fileTable(list.slice().reverse());
   renderSorted();
 }
-function showDocs(cat){$('docFilter').value=cat;goPage('docs');renderFiles();}
+function showDocs(cat){$('docFilter').value=cat;if(cat!=='보안문서')selectedSecureFolder='';goPage('docs');renderFiles();}
+function openSecureFolder(index){if(!Number.isInteger(index)||index<0||index>=SECURE_DOCUMENT_FOLDERS.length||!canSeeDocCategory('보안문서'))return;selectedSecureFolder=SECURE_DOCUMENT_FOLDERS[index];renderFiles();}
+function backToSecureFolders(){selectedSecureFolder='';renderFiles();}
 
 /* ================= 통합검색 ================= */
 function hl(s,terms){let out=esc(s);for(const t of terms){if(!t)continue;out=out.replace(new RegExp(esc(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),m=>`<mark>${m}</mark>`)}return out}

@@ -19,6 +19,9 @@ const USER = process.env.HS_USER || 'admin';
 const DEFAULT_DB = {projects:[],assets:[],finance:[],tax:[],employees:[],sales:[],cashflow:[],files:[]};
 fs.mkdirSync(UPLOAD_DIR, {recursive:true});
 fs.mkdirSync(BACKUP_DIR, {recursive:true});
+// 보안문서 내부 기본 폴더 5개: 추후 대표자가 원하는 이름으로 변경할 수 있습니다.
+const SECURE_DOCUMENT_FOLDERS = ['보안 폴더 1','보안 폴더 2','보안 폴더 3','보안 폴더 4','보안 폴더 5'];
+for(const folder of SECURE_DOCUMENT_FOLDERS) fs.mkdirSync(path.join(UPLOAD_DIR,'보안문서',folder),{recursive:true});
 // [PDF 본문 검색] 색인은 DATA_ROOT/search-index 에만 저장 (uploads·data.json 은 읽기만 함)
 // 서버는 새로 업로드된 PDF만 자동 색인. 기존 PDF는 관리자가 Render Shell 에서 `node reindex.js` 로 직접 배치 실행
 const pdfIndex = require('./pdf-index').create({uploadDir:UPLOAD_DIR, indexDir:path.join(DATA_ROOT,'search-index')});
