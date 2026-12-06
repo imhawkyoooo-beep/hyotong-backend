@@ -2501,13 +2501,14 @@ let currentUserInfo={role:'staff',permissions:[]};
 const canSeeDocCategory=cat=>currentUserInfo.role==='admin'||(Array.isArray(currentUserInfo.permissions)&&currentUserInfo.permissions.includes(({사업관리:'projects',부동산자산:'assets',재무자금:'finance',세무회계:'tax',인사:'employees',영업분양:'sales',업무보고:'workReports',기타문서:'docs',보안문서:'secureDocs'})[cat]||'docs'));
 const fileUrl=(m,dl)=>'/api/file?path='+encodeURIComponent(m.path)+(dl?'&dl=1':'');
 const fmtSize=b=>b>=1048576?(b/1048576).toFixed(1)+'MB':Math.max(1,Math.round((b||0)/1024))+'KB';
-const catSelect=m=>`<select style="width:auto;padding:5px" onchange="changeCat('${esc(m.id)}',this.value)">${CATS.filter(canSeeDocCategory).map(c=>`<option value="${c}"${c===m.category?' selected':''}>${CAT_LABEL[c]}</option>`).join('')}</select>`;
+const canManageDocCategory=cat=>currentUserInfo.role==='admin'||cat!=='보안문서';
+const catSelect=m=>canManageDocCategory(m.category)?`<select style="width:auto;padding:5px" onchange="changeCat('${esc(m.id)}',this.value)">${CATS.filter(canSeeDocCategory).map(c=>`<option value="${c}"${c===m.category?' selected':''}>${CAT_LABEL[c]}</option>`).join('')}</select>`:`<span>${CAT_LABEL[m.category]||m.category}</span>`;
 function fileTable(list,withActions=true){
   if(!list.length) return '<p class="muted">등록된 문서가 없습니다. 파일을 끌어놓으면 자동으로 이곳에 정리됩니다.</p>';
   return `<table><thead><tr><th>파일</th><th>분류</th><th class="num">크기</th><th>등록일</th>${withActions?'<th></th>':''}</tr></thead><tbody>${list.map(m=>`<tr>
     <td>${m.path?`<a href="${fileUrl(m)}" target="_blank" rel="noopener">${esc(m.name)}</a>`:esc(m.name)}${m.folder?`<div class="muted" style="font-size:12px">📁 ${esc(m.folder)}</div>`:''}</td>
     <td>${catSelect(m)}</td><td class="num">${m.size?fmtSize(m.size):'-'}</td><td>${m.date?new Date(m.date).toLocaleDateString('ko-KR'):'-'}</td>
-    ${withActions?`<td style="white-space:nowrap">${m.path?`<a class="btn sm" href="${fileUrl(m,1)}">⬇ 받기</a> `:''}<button class="btn sm danger" onclick="deleteFile('${esc(m.id)}')">삭제</button></td>`:''}</tr>`).join('')}</tbody></table>`;
+    ${withActions?`<td style="white-space:nowrap">${canManageDocCategory(m.category)?`${m.path?`<a class="btn sm" href="${fileUrl(m,1)}">⬇ 받기</a> `:''}<button class="btn sm danger" onclick="deleteFile('${esc(m.id)}')">삭제</button>`:'대표자 전용 관리'}</td>`:''}</tr>`).join('')}</tbody></table>`;
 }
 function renderSorted(){
   if(!lastSorted.length){$('sortResult').innerHTML='';return;}
