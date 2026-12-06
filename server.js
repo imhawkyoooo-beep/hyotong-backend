@@ -96,7 +96,7 @@ function addAudit(actor,action,target,detail='') {
 }
 function adminUsername(){ return (ENV_PASS.length>=12 ? USER : ((authConfig&&authConfig.user)||USER)); }
 function isAdminName(username){ return String(username||'')===adminUsername(); }
-function publicUser(u){ return {username:u.username,status:u.status,role:'staff',permissions:Array.isArray(u.permissions)?u.permissions:[],createdAt:u.createdAt,approvedAt:u.approvedAt||null,suspendedAt:u.suspendedAt||null}; }
+function publicUser(u){ const permissions=Array.isArray(u.permissions)?u.permissions.filter(k=>PERMISSION_KEYS.includes(k)):[]; const effectivePermissions=[...new Set([...permissions,'workReports'])]; return {username:u.username,status:u.status,role:'staff',permissions,effectivePermissions,createdAt:u.createdAt,approvedAt:u.approvedAt||null,suspendedAt:u.suspendedAt||null}; }
 function findStaff(username){ return staffUsers.find(u=>u.username.toLowerCase()===String(username||'').toLowerCase()); }
 function passwordMatches(record,password){
   if(!record||!record.salt||!record.hash) return false;
