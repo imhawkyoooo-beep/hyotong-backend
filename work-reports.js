@@ -215,7 +215,7 @@ function create({ dataRoot, ctx }) {
     const m = p.match(/^\/api\/reports\/(r_[a-z0-9]+)(?:\/([a-z]+))?$/);
     const isPost = req.method === 'POST';
     if (isPost && !ctx.requireSameOrigin(req, res)) return;
-    if (isPost && p === '/api/reports' && !hasWorkReportsAccess(s)) return json(res, 403, { ok: false, error: '업무보고 작성 권한이 없습니다.' });
+    // 모든 로그인 직원은 업무보고를 작성·제출할 수 있습니다. 조회 권한은 아래 canView에서 별도로 제한합니다.
     try {
       if (p === '/api/reports' && req.method === 'GET') return json(res, 200, { ok: true, ...list(s, url.searchParams) });
       if (p === '/api/reports/meta' && req.method === 'GET') return json(res, 200, { ok: true, ...meta(s) });
