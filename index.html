@@ -370,46 +370,68 @@ function startSiteReport(name){
 function renderReportFields(){const t=$('wrType').value;const common='<div><label>보고일</label><input id="wrDate" type="date" value="'+todayStr()+'"></div>';let fields='';if(t==='site')fields=common+'<div><label>보고할 현장 선택</label><select id="wrSite" required><option value="">현장을 선택하세요</option>'+((wrMeta?.sites||[]).map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+(x.kind?' · '+esc(x.kind):'')+'</option>').join(''))+'<option value="__custom__">목록에 없는 현장 직접 입력</option></select><input id="wrSiteCustom" maxlength="100" placeholder="현장명을 입력하세요" style="display:none;margin-top:6px"></div><div><label>담당자</label><select id="wrAssignee"><option value="">미지정</option>'+((wrMeta?.users||[]).map(x=>'<option>'+esc(x)+'</option>').join(''))+'</select></div><div class="wide"><label>업무 내용</label><textarea id="wrContent" rows="4" maxlength="5000"></textarea></div><div class="wide"><label>협의·이슈</label><textarea id="wrIssues" rows="2"></textarea></div><div><label>진행률(%)</label><input id="wrProgress" type="number" min="0" max="100"></div>';
 else if(t==='staff')fields=common+'<div><label>직원 이름</label><input id="wrStaffName" maxlength="40"></div><div><label>부서</label><input id="wrDept" maxlength="60"></div><div class="wide"><label>담당 업무 및 결과</label><textarea id="wrResults" rows="4" maxlength="5000"></textarea></div><div class="wide"><label>진행 중 업무</label><textarea id="wrInProgress" rows="2"></textarea></div><div class="wide"><label>문제·이슈</label><textarea id="wrIssues" rows="2"></textarea></div>';
 else fields='<div><label>주간 시작일</label><input id="wrWeek" type="date" value="'+todayStr()+'"></div><div><label>목표 수치</label><input id="wrTarget" type="number" min="0"></div><div><label>실적 수치</label><input id="wrActual" type="number" min="0"></div><div class="wide"><label>주간 목표 및 결과</label><textarea id="wrResultText" rows="4" maxlength="5000"></textarea></div><div class="wide"><label>현장 상황 및 다음 계획</label><textarea id="wrNextPlan" rows="3"></textarea></div>';
-$('wrFields').innerHTML=fields;const siteSelect=$('wrSite');if(siteSelect)siteSelect.addEventListener('change',()=>{const custom=$('wrSiteCustom');if(custom){custom.style.display=siteSelect.value==='__custom__'?'block':'none';if(siteSelect.value!=='__custom__')custom.value='';}});}
+$('wrFields').innerHTML=fields+'<div class="wide"><label for="wrAttachments">첨부파일</label><input id="wrAttachments" type="file" multiple accept="image/*,.pdf,.hwp,.hwpx,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"><small class="muted">사진·PDF·한글·워드·엑셀 등 최대 10개, 파일당 20MB까지 첨부할 수 있습니다. 제출 후 승인 전까지 작성자만 추가할 수 있습니다.</small></div>';const siteSelect=$('wrSite');if(siteSelect)siteSelect.addEventListener('change',()=>{const custom=$('wrSiteCustom');if(custom){custom.style.display=siteSelect.value==='__custom__'?'block':'none';if(siteSelect.value!=='__custom__')custom.value='';}});}
+let wrPendingAttachmentReportId=null,wrPendingAttachmentFiles=[],wrPendingAttachmentIndex=0;
 async function submitReport(){
- const type=$('wrType')?.value||'site';
  const button=document.querySelector('#reports .actions button.primary');
  const message=$('wrMsg');
  if(button?.disabled)return;
  const value=id=>String($(id)?.value??'').trim();
- const date=value('wrDate');
- const body={type};
- if(type==='site'){
-  const picked=value('wrSite');
-  const siteName=picked==='__custom__'?value('wrSiteCustom'):picked;
-  const content=value('wrContent');
-  if(!date){message.textContent='보고일을 선택해 주세요.';return;}
-  if(!siteName){message.textContent='보고할 현장을 선택하거나 직접 입력해 주세요.';return;}
-  if(!content){message.textContent='업무 내용을 입력해 주세요. 업무 내용은 필수입니다.';$('wrContent')?.focus();return;}
-  Object.assign(body,{date,siteName,assignee:value('wrAssignee'),content,issues:value('wrIssues'),progress:value('wrProgress')});
- }else if(type==='staff'){
-  const results=value('wrResults');
-  if(!date){message.textContent='보고일을 선택해 주세요.';return;}
-  if(!results){message.textContent='담당 업무 및 결과를 입력해 주세요.';$('wrResults')?.focus();return;}
-  Object.assign(body,{date,staffName:value('wrStaffName'),dept:value('wrDept'),results,inProgress:value('wrInProgress'),issues:value('wrIssues')});
- }else{
-  const weekStart=value('wrWeek'),resultText=value('wrResultText');
-  if(!weekStart){message.textContent='주간 시작일을 선택해 주세요.';return;}
-  if(!resultText){message.textContent='주간 목표 및 결과를 입력해 주세요.';$('wrResultText')?.focus();return;}
-  Object.assign(body,{weekStart,target:value('wrTarget'),actual:value('wrActual'),resultText,nextPlan:value('wrNextPlan')});
+ if(!wrPendingAttachmentReportId){
+  const type=$('wrType')?.value||'site';
+  const date=value('wrDate');
+  const body={type};
+  if(type==='site'){
+   const picked=value('wrSite');
+   const siteName=picked==='__custom__'?value('wrSiteCustom'):picked;
+   const content=value('wrContent');
+   if(!date){message.textContent='보고일을 선택해 주세요.';return;}
+   if(!siteName){message.textContent='보고할 현장을 선택하거나 직접 입력해 주세요.';return;}
+   if(!content){message.textContent='업무 내용을 입력해 주세요. 업무 내용은 필수입니다.';$('wrContent')?.focus();return;}
+   Object.assign(body,{date,siteName,assignee:value('wrAssignee'),content,issues:value('wrIssues'),progress:value('wrProgress')});
+  }else if(type==='staff'){
+   const results=value('wrResults');
+   if(!date){message.textContent='보고일을 선택해 주세요.';return;}
+   if(!results){message.textContent='담당 업무 및 결과를 입력해 주세요.';$('wrResults')?.focus();return;}
+   Object.assign(body,{date,staffName:value('wrStaffName'),dept:value('wrDept'),results,inProgress:value('wrInProgress'),issues:value('wrIssues')});
+  }else{
+   const weekStart=value('wrWeek'),resultText=value('wrResultText');
+   if(!weekStart){message.textContent='주간 시작일을 선택해 주세요.';return;}
+   if(!resultText){message.textContent='주간 목표 및 결과를 입력해 주세요.';$('wrResultText')?.focus();return;}
+   Object.assign(body,{weekStart,target:value('wrTarget'),actual:value('wrActual'),resultText,nextPlan:value('wrNextPlan')});
+  }
+  const files=Array.from($('wrAttachments')?.files||[]);
+  if(files.length>10){message.textContent='첨부파일은 보고서당 최대 10개까지 가능합니다.';return;}
+  const tooLarge=files.find(f=>f.size>20*1024*1024);
+  if(tooLarge){message.textContent='파일당 20MB 이하로 선택해 주세요: '+tooLarge.name;return;}
+  try{
+   const created=await wrApi('/api/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+   wrPendingAttachmentReportId=created.report?.id||null;
+   wrPendingAttachmentFiles=files;
+   wrPendingAttachmentIndex=0;
+   if(!wrPendingAttachmentReportId)throw Error('보고서는 제출됐지만 첨부 연결 정보를 받지 못했습니다. 대표자에게 확인해 주세요.');
+  }catch(e){message.textContent=e.message||'업무보고 제출에 실패했습니다.';return;}
  }
  const oldText=button?.textContent||'업무보고 제출';
- if(button){button.disabled=true;button.textContent='제출 중…';}
- message.textContent='업무보고를 안전하게 전송하고 있습니다.';
+ if(button){button.disabled=true;button.textContent='첨부파일 전송 중…';}
  try{
-  await wrApi('/api/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  message.textContent='제출이 완료되었습니다. 대표자 확인을 기다려 주세요.';
+  while(wrPendingAttachmentIndex<wrPendingAttachmentFiles.length){
+   const file=wrPendingAttachmentFiles[wrPendingAttachmentIndex];
+   const response=await fetch('/api/reports/'+encodeURIComponent(wrPendingAttachmentReportId)+'/attach?name='+encodeURIComponent(file.name),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file});
+   let data={};try{data=await response.json();}catch{}
+   if(!response.ok)throw Error(data.error||('첨부파일 전송 실패: '+file.name));
+   wrPendingAttachmentIndex++;
+   message.textContent='업무보고 제출 완료 · 첨부파일 '+wrPendingAttachmentIndex+'/'+wrPendingAttachmentFiles.length+'개 전송 중';
+  }
+  const count=wrPendingAttachmentFiles.length;
+  wrPendingAttachmentReportId=null;wrPendingAttachmentFiles=[];wrPendingAttachmentIndex=0;
+  message.textContent=count?'업무보고와 첨부파일 '+count+'개 제출이 완료되었습니다.':'업무보고 제출이 완료되었습니다.';
   renderReportFields();
   await loadReports();
  }catch(e){
-  message.textContent=e.message||'제출에 실패했습니다. 로그인 상태와 업무보고 권한을 확인해 주세요.';
+  message.textContent='업무보고는 제출되었습니다. 첨부파일 전송이 중단되었습니다: '+e.message+' · 제출 버튼을 다시 눌러 남은 첨부파일을 재시도할 수 있습니다.';
  }finally{
-  if(button){button.disabled=false;button.textContent=oldText;}
+  if(button){button.disabled=false;button.textContent=wrPendingAttachmentReportId?'첨부파일 재시도':oldText;}
  }
 }
 async function loadReports(){
