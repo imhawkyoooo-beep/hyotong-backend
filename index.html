@@ -285,12 +285,12 @@ const MODULES={
   {k:'revenue',l:'예상수익',t:'money'},{k:'end',l:'분양마감일',t:'date'},{k:'memo',l:'메모',t:'memo'}],
   calc:[{l:'계약률',f:x=>num(x.units)?(num(x.contracts)/num(x.units)*100).toFixed(1)+'%':'-'}]}
 };
-const NAV=[['dashboard','대표 대시보드'],...Object.values(MODULES).map(m=>[m.page,m.title]),['reports','업무보고'],['docs','문서']];
+const NAV=[['dashboard','대표 대시보드'],['secure-docs','🔒 보안문서'],...Object.values(MODULES).map(m=>[m.page,m.title]),['reports','업무보고'],['docs','문서']];
 const editing={}; // 모듈별 수정 중인 항목 id
 
 /* ================= 화면 만들기 ================= */
 function buildPages(){
-  $('nav').innerHTML=NAV.map(([id,l])=>`<button data-page="${id}" class="${id==='dashboard'?'active':''}" onclick="goPage('${id}')">${l}</button>`).join('');
+  $('nav').innerHTML=NAV.map(([id,l])=>`<button data-page="${id}" class="${id==='dashboard'?'active':''}" onclick="${id==='secure-docs'?"showDocs('보안문서')":`goPage('${id}')`}">${l}</button>`).join('');
   const docs=$('docs');
   for(const [key,m] of Object.entries(MODULES)){
     const s=document.createElement('section'); s.id=m.page; s.className='page';
@@ -2544,6 +2544,8 @@ async function deleteFile(id){
   db.files=db.files.filter(x=>x!==m); save();
 }
 function renderFiles(){
+  const secureNav=document.querySelector('#nav button[data-page="secure-docs"]');
+  if(secureNav) secureNav.hidden=!canSeeDocCategory('보안문서');
   $('catChips').innerHTML=CATS.filter(canSeeDocCategory).map(c=>`<span class="chip" onclick="showDocs('${c}')">${CAT_LABEL[c]}<b>${db.files.filter(m=>m.category===c).length}</b></span>`).join('');
   const securePanel=$('secureFolderPanel');
   const isSecureView=$('docFilter').value==='보안문서'&&canSeeDocCategory('보안문서');
@@ -2564,7 +2566,7 @@ function renderFiles(){
   $('docList').innerHTML=fileTable(list.slice().reverse());
   renderSorted();
 }
-function showDocs(cat){$('docFilter').value=cat;if(cat!=='보안문서')selectedSecureFolder='';goPage('docs');renderFiles();}
+function showDocs(cat){$('docFilter').value=cat;if(cat!=='보안문서')selectedSecureFolder='';goPage('docs');if(cat==='보안문서')document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page==='secure-docs'));renderFiles();}
 function openSecureFolder(index){if(!Number.isInteger(index)||index<0||index>=SECURE_DOCUMENT_FOLDERS.length||!canSeeDocCategory('보안문서'))return;selectedSecureFolder=SECURE_DOCUMENT_FOLDERS[index];renderFiles();}
 function backToSecureFolders(){selectedSecureFolder='';renderFiles();}
 async function uploadSecureFiles(list){
