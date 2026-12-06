@@ -2553,7 +2553,7 @@ function renderFiles(){
     $('secureFolderBack').hidden=!selectedSecureFolder;
     $('secureFolderNote').textContent=selectedSecureFolder?'선택한 폴더의 문서 목록은 아래에서 확인할 수 있습니다.':'각 폴더를 선택하면 문서 목록과 등록 기능이 열립니다. 보안문서 등록·관리는 대표자만 가능합니다.';
     $('secureFolderGrid').innerHTML=selectedSecureFolder
-      ? `<div class="panel" style="grid-column:1/-1;margin:0"><div class="toolbar"><strong>📁 ${esc(selectedSecureFolder)}</strong><span class="grow"></span>${currentUserInfo.role==='admin'?'<button class="btn primary" onclick="$(\'secureFolderFilePick\').click()">＋ 이 폴더에 문서 등록</button>':''}</div><p class="muted">이 폴더에 저장된 문서는 보안문서 권한이 있는 사용자만 열람할 수 있습니다.</p></div>`
+      ? `<div class="panel" style="grid-column:1/-1;margin:0"><div class="toolbar"><strong>📁 ${esc(selectedSecureFolder)}</strong><span class="grow"></span>${currentUserInfo.role==='admin'?'<button class="btn primary" onclick="document.getElementById('secureFolderFilePick').click()">＋ 이 폴더에 문서 등록</button>':''}</div><p class="muted">이 폴더에 저장된 문서는 보안문서 권한이 있는 사용자만 열람할 수 있습니다.</p></div>`
       : SECURE_DOCUMENT_FOLDERS.map((name,i)=>`<button class="card" style="text-align:left;border:1px solid #dce9e2" onclick="openSecureFolder(${i})"><div class="label">🔒 보안문서</div><div class="value" style="font-size:18px">📁 ${esc(name)}</div><div class="sub">폴더 열기 · 문서 ${db.files.filter(m=>m.category==='보안문서'&&String(m.path||'').startsWith('보안문서/'+name+'/')).length}개</div></button>`).join('');
   }else selectedSecureFolder='';
   for(const [key,m] of Object.entries(MODULES)) $(`files-${key}`).innerHTML=fileTable(db.files.filter(f=>f.category===m.cat).slice().reverse());
