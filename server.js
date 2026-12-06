@@ -31,6 +31,7 @@ const PERMISSION_KEYS = ['dashboard','projects','assets','finance','tax','employ
 const CATEGORY_PERMISSION = {'사업관리':'projects','부동산자산':'assets','재무자금':'finance','세무회계':'tax','인사':'employees','영업분양':'sales','업무보고':'docs','기타문서':'docs','보안문서':'secureDocs'};
 function permissionsFor(session){ if(session.role==='admin') return [...PERMISSION_KEYS]; const u=findStaff(session.username); return u&&Array.isArray(u.permissions)?[...new Set(u.permissions.filter(k=>PERMISSION_KEYS.includes(k)))]:[]; }
 function canCategory(session,cat){ if(!session) return false; if(session.role==='admin') return true; const p=permissionsFor(session); if(cat==='업무보고') return p.includes('workReports')||p.includes('workReportsManage'); return p.includes(CATEGORY_PERMISSION[cat]||'docs'); }
+function canManageCategory(session,cat){ if(!session) return false; if(session.role==='admin') return true; return cat!=='보안문서' && canCategory(session,cat); }
 function visibleDb(session){ const d=readDb(); if(session.role==='admin') return d; const allowed=permissionsFor(session); const out={...DEFAULT_DB}; for(const k of REQUIRED_DB_KEYS){ if(allowed.includes(k)) out[k]=d[k]; } out.files=(d.files||[]).filter(f=>canCategory(session,f.category)); return out; }
 // 파일 자동분류 카테고리 = uploads 아래 폴더 이름
 const CATEGORIES = ['사업관리','부동산자산','재무자금','세무회계','인사','영업분양','업무보고','기타문서','보안문서'];
@@ -194,7 +195,7 @@ function handleUpload(req,res,url){
   const name=safeName(decodeParam(url.searchParams.get('name')));
   const reqCat=decodeParam(url.searchParams.get('category'));
   const cat=CATEGORIES.includes(reqCat)?reqCat:'기타문서';
-  const session=getSessionInfo(req); if(!session||!canCategory(session,cat)) return sendJson(res,403,{ok:false,error:'이 문서 분류에 대한 접근 권한이 없습니다.'});
+  const session=getSessionInfo(req); if(!session||!canManageCategory(session,cat)) return sendJson(res,403,{ok:false,error:cat==='보안문서'?'보안문서 등록은 대표자만 할 수 있습니다.':'이 문서 분류에 대한 접근 권한이 없습니다.'});
   const dir=path.join(UPLOAD_DIR,cat);
   fs.mkdirSync(dir,{recursive:true});
   const stored=Date.now()+'_'+crypto.randomBytes(4).toString('hex')+'_'+name;
@@ -343,9 +344,9 @@ const server=http.createServer((req,res)=>{
         if(session.role==='admin'){ makeSafetySnapshot(); writeDb(d); return sendJson(res,200,{ok:true}); }
         const allowed=permissionsFor(session); const current=readDb();
         for(const k of REQUIRED_DB_KEYS){ if(k==='files') continue; if(allowed.includes(k)||(k==='cashflow'&&allowed.includes('finance'))) current[k]=d[k]; }
-        const allowedFiles=(d.files||[]).filter(f=>f&&canCategory(session,f.category));
+        const allowedFiles=(d.files||[]).filter(f=>f&&canManageCategory(session,f.category));
         const existingFiles=current.files||[];
-        current.files=[...existingFiles.filter(f=>!canCategory(session,f.category)),...allowedFiles];
+        current.files=[...existingFiles.filter(f=>!canManageCategory(session,f.category)),...allowedFiles];
         makeSafetySnapshot(); writeDb(current); sendJson(res,200,{ok:true});
       });
     }
@@ -389,7 +390,7 @@ const server=http.createServer((req,res)=>{
       return readBody(req,10000,body=>{
         let d={}; try{d=JSON.parse(body||'{}')}catch{}
         const from=resolveUpload(d.path); const session=getSessionInfo(req); const sourceCat=String(d.path||'').split('/')[0];
-        if(!canCategory(session,sourceCat)||!canCategory(session,d.category)) return sendJson(res,403,{ok:false,error:'파일 이동 권한이 없습니다.'});
+        if(!canManageCategory(session,sourceCat)||!canManageCategory(session,d.category)) return sendJson(res,403,{ok:false,error:'파일 이동 권한이 없습니다. 보안문서는 대표자만 관리할 수 있습니다.'});
         if(!from||!CATEGORIES.includes(d.category)||!fs.existsSync(from)) return sendJson(res,400,{ok:false,error:'파일을 찾을 수 없습니다.'});
         const dir=path.join(UPLOAD_DIR,d.category); fs.mkdirSync(dir,{recursive:true});
         const base=path.basename(from);
@@ -402,7 +403,7 @@ const server=http.createServer((req,res)=>{
       return readBody(req,10000,body=>{
         let d={}; try{d=JSON.parse(body||'{}')}catch{}
         const session=getSessionInfo(req); const cat=String(d.path||'').split('/')[0];
-        if(!canCategory(session,cat)) return sendJson(res,403,{ok:false,error:'파일 삭제 권한이 없습니다.'});
+        if(!canManageCategory(session,cat)) return sendJson(res,403,{ok:false,error:'파일 삭제 권한이 없습니다. 보안문서는 대표자만 관리할 수 있습니다.'});
         const f=resolveUpload(d.path);
         if(!f) return sendJson(res,400,{ok:false,error:'잘못된 요청입니다.'});
         fs.rm(f,{force:true},()=>sendJson(res,200,{ok:true}));
