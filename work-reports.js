@@ -91,8 +91,11 @@ function create({ dataRoot, ctx }) {
   // ---------- 권한 ----------
   const isAdmin = (s) => s && s.role === 'admin';
   const hasWorkReportsAccess = (s) => !!(s && (isAdmin(s) || (ctx.hasWorkReportsAccess && ctx.hasWorkReportsAccess(s))));
-  const canView = (s, r) => !r.deleted && (isAdmin(s) || r.author === s.username || (r.type === 'site' && r.assignee && r.assignee === s.username));
-  const canEdit = (s, r) => !r.deleted && !!(s && (isAdmin(s) || (ctx.hasWorkReportsManageAccess && ctx.hasWorkReportsManageAccess(s)) || (r.author === s.username && r.status !== 'approved')));
+  const hasWorkReportsViewAccess = (s) => !!(s && (isAdmin(s) || (ctx.hasWorkReportsViewAccess && ctx.hasWorkReportsViewAccess(s))));
+  const hasWorkReportsManageAccess = (s) => !!(s && (isAdmin(s) || (ctx.hasWorkReportsManageAccess && ctx.hasWorkReportsManageAccess(s))));
+  const canView = (s, r) => !r.deleted && (hasWorkReportsViewAccess(s) || r.author === s.username || (r.type === 'site' && r.assignee && r.assignee === s.username));
+  // 직원이 제출한 보고서는 제출 후 본인도 수정할 수 없습니다. 관리 권한을 받은 직원과 대표자만 수정할 수 있습니다.
+  const canEdit = (s, r) => !r.deleted && hasWorkReportsManageAccess(s);
   const visible = (s) => store.reports.filter((r) => canView(s, r));
 
   function summary(r) {
@@ -126,7 +129,7 @@ function create({ dataRoot, ctx }) {
     // 회사 데이터 전체를 노출하지 않고 현장 ID·이름·분류·상태만 제공합니다.
     const sites = typeof ctx.reportSites === 'function' ? ctx.reportSites() : [];
     for (const r of visible(s)) if (r.type === 'site' && !sites.some((x) => x.name === r.siteName)) sites.push({ id: r.siteId || '', name: r.siteName, kind: '기존 보고 현장', status: '' });
-    const users = hasWorkReportsAccess(s) ? [ctx.adminUsername(), ...staffAccounts()] : [s.username];
+    const users = hasWorkReportsViewAccess(s) ? [ctx.adminUsername(), ...staffAccounts()] : [s.username];
     return { me: { username: s.username, role: s.role }, sites, users, types: TYPE_LABEL, statuses: STATUS_LABEL, today: kstToday() };
   }
 
@@ -174,7 +177,7 @@ function create({ dataRoot, ctx }) {
 
   function stats(s, month) {
     const m = /^\d{4}-\d{2}$/.test(month) ? month : kstToday().slice(0, 7);
-    const rs = hasWorkReportsAccess(s) ? store.reports.filter((r) => !r.deleted) : [];
+    const rs = hasWorkReportsViewAccess(s) ? store.reports.filter((r) => !r.deleted) : visible(s);
     const inMonth = rs.filter((r) => String(r.date || r.weekStart || '').startsWith(m));
     const byStaff = {};
     for (const r of inMonth) {
@@ -212,7 +215,7 @@ function create({ dataRoot, ctx }) {
     const s = ctx.getSessionInfo(req);
     if (!s) return json(res, 401, { ok: false, error: 'login_required' });
     const p = url.pathname.replace(/\/+$/, '');
-    if (!hasWorkReportsAccess(s)) return json(res, 403, { ok: false, error: '대표이사가 업무보고 권한을 지정한 직원만 이용할 수 있습니다.' });
+    if (!hasWorkReportsAccess(s)) return json(res, 403, { ok: false, error: '로그인 후 업무보고를 이용할 수 있습니다.' });
     const m = p.match(/^\/api\/reports\/(r_[a-z0-9]+)(?:\/([a-z]+))?$/);
     const isPost = req.method === 'POST';
     if (isPost && !ctx.requireSameOrigin(req, res)) return;
@@ -241,7 +244,7 @@ function create({ dataRoot, ctx }) {
       const r = store.reports.find((x) => x.id === m[1]);
       if (!r || !canView(s, r)) return json(res, 404, { ok: false, error: '보고서를 찾을 수 없거나 볼 권한이 없습니다.' });
       const action = m[2] || '';
-      if (isPost && !(isAdmin(s) || (ctx.hasWorkReportsManageAccess && ctx.hasWorkReportsManageAccess(s)) || (action === 'update' && r.author === s.username && r.status !== 'approved'))) return json(res, 403, { ok: false, error: '본인이 작성한 미승인 업무보고만 수정할 수 있습니다.' });
+      if (isPost && !hasWorkReportsManageAccess(s) && action !== 'comment') return json(res, 403, { ok: false, error: '대표자가 업무보고 관리 권한을 부여한 사람만 변경할 수 있습니다.' });
       if (!action && req.method === 'GET') return json(res, 200, { ok: true, report: summary(r), links: links(s, r), canEdit: canEdit(s, r), canReview: isAdmin(s) });
       if (action === 'file' && req.method === 'GET') {
         if (!canEdit(s, r)) return json(res, 403, { ok: false, error: '첨부파일 다운로드 권한이 없습니다.' });
@@ -286,6 +289,7 @@ function create({ dataRoot, ctx }) {
         return json(res, 200, { ok: true, report: summary(r) });
       }
       if (action === 'comment') {
+        if (!hasWorkReportsManageAccess(s)) return json(res, 403, { ok: false, error: '업무보고 관리 권한이 없습니다.' });
         const body = await readJson(req, 20000);
         const text = String(body.text || '').trim().slice(0, 2000);
         if (!text) return json(res, 400, { ok: false, error: '댓글 내용을 입력하세요.' });
@@ -295,7 +299,7 @@ function create({ dataRoot, ctx }) {
         return json(res, 200, { ok: true, report: summary(r) });
       }
       if (action === 'urgent') {
-        if (!hasWorkReportsAccess(s)) return json(res, 403, { ok: false, error: '업무보고 권한이 없습니다.' });
+        if (!hasWorkReportsManageAccess(s)) return json(res, 403, { ok: false, error: '업무보고 관리 권한이 없습니다.' });
         const body = await readJson(req, 2000);
         const v = body.urgent === true; if (r.urgent === v) return json(res, 200, { ok: true, report: summary(r) });
         r.history.push({ at: now, by: s.username, action: 'urgent', before: { urgent: !!r.urgent } }); r.urgent = v; r.updatedAt = now;
@@ -303,7 +307,7 @@ function create({ dataRoot, ctx }) {
         return json(res, 200, { ok: true, report: summary(r) });
       }
       if (action === 'delete') {
-        if (!hasWorkReportsAccess(s)) return json(res, 403, { ok: false, error: '업무보고 삭제 권한이 없습니다.' });
+        if (!hasWorkReportsManageAccess(s)) return json(res, 403, { ok: false, error: '업무보고 관리 권한이 없습니다.' });
         r.deleted = true; r.deletedAt = now; r.deletedBy = s.username; r.history.push({ at: now, by: s.username, action: 'delete' });
         persist(); ctx.addAudit(s.username, 'report-delete', r.id, '삭제 표시(기록 보존)');
         return json(res, 200, { ok: true });
