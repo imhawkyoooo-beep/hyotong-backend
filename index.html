@@ -347,7 +347,7 @@ function renderWrGroupOptions(){
 function changeWrPage(n){const pages=Math.max(1,Math.ceil(wrTotal/20));wrPage=Math.max(0,Math.min(pages-1,wrPage+n));loadReports();}
 
 async function wrApi(url,opt){const r=await fetch(url,opt);let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||'업무보고 요청에 실패했습니다.');return d;}
-async function initWorkReports(){const b=document.querySelector('#nav button[data-page="reports"]');try{const me=await wrApi('/api/me');const allowed=me.role==='admin'||(Array.isArray(me.permissions)&&(me.permissions.includes('workReports')||me.permissions.includes('workReportsManage')));if(b)b.hidden=!allowed;if(!allowed)return;wrAdmin=me.role==='admin';try{wrMeta=await wrApi('/api/reports/meta');}catch(e){wrMeta={users:[],sites:[]};}renderReportFields();renderWrGroupOptions();renderWrSiteCards();await loadReports();}catch(e){if(b)b.hidden=true;}}
+async function initWorkReports(){const b=document.querySelector('#nav button[data-page="reports"]');try{const me=await wrApi('/api/me');const allowed=me.role==='admin'||me.role==='staff';if(b)b.hidden=!allowed;if(!allowed)return;wrAdmin=me.role==='admin';try{wrMeta=await wrApi('/api/reports/meta');}catch(e){wrMeta={users:[],sites:[]};}renderReportFields();renderWrGroupOptions();renderWrSiteCards();await loadReports();}catch(e){if(b)b.hidden=true;}}
 function setWrEntryType(type){
  const select=$('wrType');if(!select)return;
  select.value=type;renderReportFields();
