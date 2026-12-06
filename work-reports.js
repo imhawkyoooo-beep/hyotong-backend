@@ -95,7 +95,7 @@ function create({ dataRoot, ctx }) {
   const hasWorkReportsManageAccess = (s) => !!(s && (isAdmin(s) || (ctx.hasWorkReportsManageAccess && ctx.hasWorkReportsManageAccess(s))));
   const canView = (s, r) => !r.deleted && (hasWorkReportsViewAccess(s) || r.author === s.username || (r.type === 'site' && r.assignee && r.assignee === s.username));
   // 직원이 제출한 보고서는 제출 후 본인도 수정할 수 없습니다. 관리 권한을 받은 직원과 대표자만 수정할 수 있습니다.
-  const canEdit = (s, r) => !r.deleted && hasWorkReportsManageAccess(s);
+  const canEdit = (s, r) => !r.deleted && (hasWorkReportsManageAccess(s) || (r.author === s.username && r.status !== 'approved'));
   const visible = (s) => store.reports.filter((r) => canView(s, r));
 
   function summary(r) {
@@ -244,8 +244,8 @@ function create({ dataRoot, ctx }) {
       const r = store.reports.find((x) => x.id === m[1]);
       if (!r || !canView(s, r)) return json(res, 404, { ok: false, error: '보고서를 찾을 수 없거나 볼 권한이 없습니다.' });
       const action = m[2] || '';
-      const canAttachWhilePending = action === 'attach' && r.author === s.username && r.status !== 'approved';
-      if (isPost && !hasWorkReportsManageAccess(s) && action !== 'comment' && !canAttachWhilePending) return json(res, 403, { ok: false, error: '대표자가 업무보고 관리 권한을 부여한 사람만 변경할 수 있습니다.' });
+      const canManageOwnPending = r.author === s.username && r.status !== 'approved';
+      if (isPost && !hasWorkReportsManageAccess(s) && action !== 'comment' && !canManageOwnPending) return json(res, 403, { ok: false, error: '대표자가 업무보고 관리 권한을 부여한 사람만 변경할 수 있습니다.' });
       if (!action && req.method === 'GET') return json(res, 200, { ok: true, report: summary(r), links: links(s, r), canEdit: canEdit(s, r), canReview: isAdmin(s) });
       if (action === 'file' && req.method === 'GET') {
         if (!canEdit(s, r)) return json(res, 403, { ok: false, error: '첨부파일 다운로드 권한이 없습니다.' });
