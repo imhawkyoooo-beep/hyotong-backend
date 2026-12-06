@@ -285,7 +285,7 @@ const MODULES={
   {k:'revenue',l:'예상수익',t:'money'},{k:'end',l:'분양마감일',t:'date'},{k:'memo',l:'메모',t:'memo'}],
   calc:[{l:'계약률',f:x=>num(x.units)?(num(x.contracts)/num(x.units)*100).toFixed(1)+'%':'-'}]}
 };
-const NAV=[['dashboard','대표 대시보드'],['secure-docs','🔒 보안문서'],...Object.values(MODULES).map(m=>[m.page,m.title]),['bank','🏦 통장관리'],['reports','업무보고'],['docs','문서']];
+const NAV=[['dashboard','대표 대시보드'],['secure-docs','🔒 보안문서'],...Object.values(MODULES).map(m=>[m.page,m.title]),['bank','🏦 통장관리'],['payments','💳 결제 보고'],['reports','업무보고'],['docs','문서']];
 const editing={}; // 모듈별 수정 중인 항목 id
 
 /* ================= 화면 만들기 ================= */
@@ -309,8 +309,12 @@ function buildPages(){
   // [통장관리] 별도 화면(bank.html)을 안에 띄움. 처음 열 때만 불러옴
   const bank=document.createElement('section'); bank.id='bank'; bank.className='page';
   // 태블릿·휴대폰 폭(800px 이하)에서는 위쪽 메뉴가 화면 위에 붙어 있으므로 그만큼 낮게 잡음
-  bank.innerHTML='<style>#bankFrame{display:block;width:100%;height:calc(100vh - 150px);min-height:560px;border:1px solid #dce9e2;border-radius:14px;background:#fff}@media(max-width:800px){#bankFrame{height:calc(100vh - 270px);min-height:420px}}</style><iframe id="bankFrame" title="통장관리"></iframe>';
+  bank.innerHTML='<style>.hs-frame{display:block;width:100%;height:calc(100vh - 150px);min-height:560px;border:1px solid #dce9e2;border-radius:14px;background:#fff}@media(max-width:800px){.hs-frame{height:calc(100vh - 270px);min-height:420px}}</style><iframe id="bankFrame" class="hs-frame" title="통장관리"></iframe>';
   docs.before(bank);
+  // [결제보고] 모든 직원이 자기 결제 보고를 올림. 검토 화면은 권한에 따라 서버가 결정
+  const pay=document.createElement('section'); pay.id='payments'; pay.className='page';
+  pay.innerHTML='<iframe id="paymentsFrame" class="hs-frame" title="결제 보고"></iframe>';
+  docs.before(pay);
   const bankBtn=document.querySelector('#nav button[data-page="bank"]'); if(bankBtn) bankBtn.style.display='none';
 }
 function showBankMenu(info){
@@ -373,7 +377,7 @@ function goPage(id, options={}){
   const changed=!current||current.id!==id;
   document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===id));
   document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===id));
-  if(id==='bank'){const f=document.getElementById('bankFrame');if(f&&!f.getAttribute('src'))f.src='/bank.html';}
+  if(id==='bank'||id==='payments'){const f=document.getElementById(id+'Frame');if(f&&!f.getAttribute('src'))f.src='/'+id+'.html';}
   if(changed&&!options.fromHistory){
     history.pushState({hyotongPage:id},'',location.pathname+location.search+'#'+encodeURIComponent(id));
   }

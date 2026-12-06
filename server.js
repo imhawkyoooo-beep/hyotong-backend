@@ -30,9 +30,11 @@ const REPORTS_DIR = path.join(DATA_ROOT, 'work-reports');
 const NEWS_DIR = path.join(DATA_ROOT, 'news');
 // [통장관리] 계좌·거래내역은 DATA_ROOT/bank 에 따로 저장 (data.json 과 분리)
 const BANK_DIR = path.join(DATA_ROOT, 'bank');
+// [결제보고] 직원 결제 보고·카드내역·통장 대조 표시·증빙은 DATA_ROOT/payments 에 따로 저장
+const PAYMENTS_DIR = path.join(DATA_ROOT, 'payments');
 const { unifiedSearch } = require('./unified-search');
 const REQUIRED_DB_KEYS = Object.keys(DEFAULT_DB);
-const PERMISSION_KEYS = ['dashboard','projects','assets','finance','tax','employees','sales','docs','workReports','workReportsManage','secureDocs','bank'];
+const PERMISSION_KEYS = ['dashboard','projects','assets','finance','tax','employees','sales','docs','workReports','workReportsManage','secureDocs','bank','payments'];
 const CATEGORY_PERMISSION = {'사업관리':'projects','부동산자산':'assets','재무자금':'finance','세무회계':'tax','인사':'employees','영업분양':'sales','업무보고':'docs','기타문서':'docs','보안문서':'secureDocs'};
 function permissionsFor(session){ if(session.role==='admin') return [...PERMISSION_KEYS]; const u=findStaff(session.username); return u&&Array.isArray(u.permissions)?[...new Set(u.permissions.filter(k=>PERMISSION_KEYS.includes(k)))]:[]; }
 function canCategory(session,cat){ if(!session) return false; if(session.role==='admin') return true; const p=permissionsFor(session); if(cat==='업무보고') return p.includes('workReports')||p.includes('workReportsManage'); return p.includes(CATEGORY_PERMISSION[cat]||'docs'); }
@@ -187,7 +189,9 @@ function makeAutomaticBackup(reason='scheduled') {
     if(fs.existsSync(REPORTS_DIR)) fs.cpSync(REPORTS_DIR,path.join(dir,'work-reports'),{recursive:true,errorOnExist:false,filter:s=>!s.endsWith('.tmp')});
     // [통장관리] 계좌·거래내역도 같은 시점으로 백업 (복원 직전 보관본 폴더는 제외)
     if(fs.existsSync(BANK_DIR)) fs.cpSync(BANK_DIR,path.join(dir,'bank'),{recursive:true,errorOnExist:false,filter:s=>!s.endsWith('.tmp')&&!path.basename(s).startsWith('before-restore-')});
-    fs.writeFileSync(path.join(dir,'BACKUP_INFO.txt'),`효신통합관리 자동 백업\n생성시각: ${new Date().toISOString()}\n유형: ${reason}\n포함: data.json, uploads 폴더, work-reports 폴더(업무보고, 존재하는 경우), bank 폴더(통장관리, 존재하는 경우)\n이 폴더를 삭제하거나 수정하기 전에 별도 복사본을 보관하세요.\n`,'utf8');
+    // [결제보고] 보고·증빙도 같은 시점으로 백업
+    if(fs.existsSync(PAYMENTS_DIR)) fs.cpSync(PAYMENTS_DIR,path.join(dir,'payments'),{recursive:true,errorOnExist:false,filter:s=>!s.endsWith('.tmp')});
+    fs.writeFileSync(path.join(dir,'BACKUP_INFO.txt'),`효신통합관리 자동 백업\n생성시각: ${new Date().toISOString()}\n유형: ${reason}\n포함: data.json, uploads 폴더, work-reports 폴더(업무보고, 존재하는 경우), bank 폴더(통장관리, 존재하는 경우), payments 폴더(결제 보고, 존재하는 경우)\n이 폴더를 삭제하거나 수정하기 전에 별도 복사본을 보관하세요.\n`,'utf8');
     const backups=fs.readdirSync(BACKUP_DIR,{withFileTypes:true})
       .filter(e=>e.isDirectory()&&e.name.startsWith('auto-'))
       .map(e=>({name:e.name,time:fs.statSync(path.join(BACKUP_DIR,e.name)).mtimeMs}))
@@ -226,6 +230,8 @@ const workReports = require('./work-reports').create({dataRoot:DATA_ROOT, ctx:{g
 const news = require('./news').create({dataRoot:DATA_ROOT});
 // [통장관리] 대표 또는 'bank' 권한을 받은 직원만 사용
 const bank = require('./bank').create({dataRoot:DATA_ROOT, ctx:{getSessionInfo, sendJson, send, readBody, requireSameOrigin, addAudit, hasBankAccess:(session)=>session?.role==='admin'||permissionsFor(session).includes('bank')}});
+// [결제보고] 모든 직원은 자기 보고만, 대표 또는 'payments' 권한은 전체 검토
+const payments = require('./payments').create({dataRoot:DATA_ROOT, ctx:{getSessionInfo, sendJson, readBody, requireSameOrigin, hasPaymentsReview:(session)=>session?.role==='admin'||permissionsFor(session).includes('payments'), hasBankAccess:(session)=>session?.role==='admin'||permissionsFor(session).includes('bank')}});
 const server=http.createServer((req,res)=>{
   const url=new URL(req.url,`http://${req.headers.host||'localhost'}`);
   if(url.pathname==='/api/signup' && req.method==='POST'){
@@ -349,6 +355,7 @@ const server=http.createServer((req,res)=>{
     // [업무보고] 현장별·직원별·주간·승인·통계
     if(url.pathname==='/api/reports'||url.pathname.startsWith('/api/reports/')) return workReports.handle(req,res,url);
     if(url.pathname.startsWith('/api/bank/')) return bank.handle(req,res,url);
+    if(url.pathname.startsWith('/api/payments/')) return payments.handle(req,res,url);
     if(url.pathname==='/api/db'&&req.method==='POST'){
       if(!requireSameOrigin(req,res)) return;
       return readBody(req,20_000_000,(body,tooLarge)=>{
@@ -453,7 +460,7 @@ const server=http.createServer((req,res)=>{
   // 화면 파일만 제공 (데이터·비밀번호·백업·첨부 폴더는 직접 접근 불가)
   const requested=(url.pathname==='/erp' || url.pathname==='/erp/')?'index.html':url.pathname==='/'?'index.html':decodeParam(url.pathname.slice(1));
   const file=path.resolve(ROOT,requested);
-  const blocked=[DB_FILE,AUTH_FILE].includes(file)||[UPLOAD_DIR,BACKUP_DIR,REPORTS_DIR,NEWS_DIR,BANK_DIR].some(d=>file.startsWith(d+path.sep))||/\.(js|ps1|bat|json|tmp)$/i.test(file);
+  const blocked=[DB_FILE,AUTH_FILE].includes(file)||[UPLOAD_DIR,BACKUP_DIR,REPORTS_DIR,NEWS_DIR,BANK_DIR,PAYMENTS_DIR].some(d=>file.startsWith(d+path.sep))||/\.(js|ps1|bat|json|tmp)$/i.test(file);
   if(!file.startsWith(ROOT+path.sep)||blocked||!fs.existsSync(file)||!fs.statSync(file).isFile())return send(res,404,'Not Found');
   const ext=path.extname(file).toLowerCase();const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.webp':'image/webp','.ico':'image/x-icon'};
   res.writeHead(200,{'Content-Type':types[ext]||'application/octet-stream','Cache-Control':'no-store'});if(req.method==='HEAD')return res.end();fs.createReadStream(file).pipe(res);

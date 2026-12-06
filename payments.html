@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>결제 보고 · 효신통합관리</title>
+<style>
+:root{--bg:#f5f8f6;--surface:#fff;--line:#dce9e2;--line2:#edf3ef;--text:#1f2937;--text2:#4b5d55;--muted:#7b8a83;
+  --brand:#17664d;--brand2:#21835f;--red:#d1342b;--redbg:#fdecea;--amb:#b26a00;--ambbg:#fff4e0;--sl:#2e6f8e;--okbg:#e6f1f5;--good:#0a7d2c}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:Arial,"Malgun Gothic","맑은 고딕",sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+header{background:#fff;border-bottom:1px solid var(--line);padding:0 18px;display:flex;align-items:center;gap:18px;min-height:52px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;white-space:nowrap;color:var(--brand)}
+nav{display:flex;gap:2px;align-self:stretch;flex-wrap:wrap}
+nav button{background:none;border:0;color:#4b5d55;font:inherit;font-size:14px;font-weight:700;padding:0 12px;min-height:52px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+nav button.on{color:var(--brand);border-bottom-color:var(--brand)}
+nav .cnt{background:var(--red);color:#fff;font-size:11px;padding:1px 6px;border-radius:9px;margin-left:5px}
+#hdrInfo{margin-left:auto;font-size:12px;color:var(--muted)}
+main{padding:18px 18px 60px;max-width:1400px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+.card h2{font-size:16px;margin:0 0 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.card h2 .sub,.sub{font-size:12px;color:var(--text2);font-weight:400}
+h3.title{font-size:20px;margin:0 0 4px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi b{display:block;font-size:21px;white-space:nowrap}.kpi span{font-size:12px;color:var(--text2)}
+.kpi.r b{color:var(--red)}.kpi.a b{color:var(--amb)}.kpi.g b{color:var(--sl)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+.grid2 .card{margin-bottom:0}
+.erow{display:grid;grid-template-columns:6em minmax(0,1fr) max-content;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line2);cursor:pointer}
+.erow.on .nm{color:var(--red)}.nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{display:flex;height:18px;background:var(--line2);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%}
+.v{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.trow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line2);cursor:pointer}
+.trow.on{color:var(--red);font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:8px}.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:top}
+th{background:#f0f7f3;font-size:13px;color:#244b3d;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.d{white-space:nowrap}
+tr.hi td:first-child{box-shadow:inset 4px 0 0 var(--red)}tr.md td:first-child{box-shadow:inset 4px 0 0 var(--amb)}
+.stamp{display:inline-block;font-size:12px;font-weight:700;padding:2px 7px;border:1.5px solid;white-space:nowrap;border-radius:4px}
+.stamp.hi{color:var(--red);border-color:var(--red)}.stamp.md{color:var(--amb);border-color:var(--amb)}.stamp.ok{color:var(--sl);border-color:transparent}
+.fl{display:inline-block;font-size:12px;padding:1px 6px;margin:0 4px 3px 0;background:var(--redbg);color:var(--red);white-space:nowrap;border-radius:4px}
+.fl.m{background:var(--ambbg);color:var(--amb)}.fl.g{background:var(--okbg);color:var(--sl)}
+.src{font-size:12px;color:var(--muted)}
+.warn{color:var(--red);font-size:12px;font-weight:700}
+.att a{font-size:12px;color:var(--sl);margin-right:8px;white-space:nowrap}
+input,select,textarea{font:inherit;padding:6px 8px;border:1px solid #cbd9d1;border-radius:7px;background:#fff;color:var(--text)}
+textarea{width:100%;min-height:110px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid #9fd3bb;border-color:var(--brand2)}
+button.b{font:inherit;padding:7px 14px;border-radius:8px;border:1px solid #cbd9d1;background:#fff;cursor:pointer;white-space:nowrap}
+button.b:hover{background:#f0f7f3}button.p{background:var(--brand);color:#fff;border-color:var(--brand)}button.p:hover{background:var(--brand2)}
+button.d{color:var(--red)}button.s{padding:3px 8px;font-size:12px}button:disabled{opacity:.55;cursor:wait}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}.tabs button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.hint{font-size:12px;color:var(--muted)}
+.msg{font-size:13px;margin-top:8px;min-height:1.3em}.msg.err{color:var(--red)}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fgrid .w{grid-column:1/-1}
+.fgrid label{font-size:12px;color:var(--text2);display:flex;flex-direction:column;gap:3px}
+.fgrid input,.fgrid select{width:100%}
+.ck{flex-direction:row!important;align-items:center;gap:8px!important;font-size:13px!important;color:var(--text)!important}.ck input{width:18px!important;height:18px}
+.ei{border-bottom:1px solid var(--line2);padding:10px 0}
+.ei .top{display:flex;justify-content:space-between;gap:10px}
+.ei .say{background:var(--ambbg);padding:8px 10px;font-size:13px;margin-top:6px;border-radius:6px}
+.st{font-size:12px;font-weight:700;white-space:nowrap}.st.ok{color:var(--sl)}.st.no{color:var(--red)}.st.q{color:var(--amb)}.st.w{color:var(--muted)}
+.verdict{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.verdict b{font-size:20px}
+.comp{display:flex;height:26px;border-radius:4px;overflow:hidden}.comp i{display:block;height:100%;min-width:2px}
+.cl{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:4px 10px;font-size:13px;margin-top:10px}.cl i{display:inline-block;width:10px;height:10px;margin-right:6px}
+dialog{border:1px solid var(--line);border-radius:12px;padding:20px;width:min(600px,94vw)}dialog::backdrop{background:rgba(0,0,0,.4)}
+details{margin-top:10px}summary{cursor:pointer;font-weight:700;font-size:13px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:8px;z-index:200;display:none;max-width:90%}
+#gate{display:none;padding:60px 20px;text-align:center;color:var(--text2);font-size:15px;line-height:1.8}
+body.gated header,body.gated main{display:none}body.gated #gate{display:block}
+.rev{display:none}body.reviewer .rev{display:revert}
+td select{font-size:13px;padding:3px 4px;max-width:14em}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}#hdrInfo{display:none}}
+@media(max-width:600px){main{padding:12px 10px 40px}.fgrid{grid-template-columns:1fr}nav button{padding:0 8px;font-size:13px;min-height:44px}}
+</style>
+</head>
+<body class="gated">
+<div id="gate">불러오는 중입니다…</div>
+<header>
+  <h1>💳 결제 보고</h1>
+  <nav id="nav">
+    <button data-v="review" class="rev">결제 검토<span class="cnt" id="nNew" hidden></span></button>
+    <button data-v="bank" class="rev">통장 대조<span class="cnt" id="nBank" hidden></span></button>
+    <button data-v="log" class="rev">기록</button>
+    <button data-v="submit">보고 올리기 · 내 보고</button>
+  </nav>
+  <span id="hdrInfo"></span>
+</header>
+<main>
+
+<!-- ============ 검토 ============ -->
+<section class="view" id="v-review">
+  <h3 class="title" id="title"></h3>
+  <div class="sub" id="subt"></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid2">
+    <div class="card"><h2>직원별 사용액 <span class="sub">이름을 누르면 아래 표가 걸러집니다</span></h2><div id="emps"></div>
+      <div class="legend"><span><i style="background:var(--sl)"></i>정상</span><span><i style="background:var(--amb)"></i>확인 필요</span><span><i style="background:var(--red)"></i>고위험</span></div></div>
+    <div class="card"><h2>걸린 사유</h2><div id="tally"></div></div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>보고 내역 넣기 <span class="sub">직원이 직접 올린 보고는 자동으로 들어옵니다</span></h2>
+    <div class="tabs" id="inTabs"><button class="b on" data-t="csv">엑셀 표 붙여넣기 (보고)</button><button class="b" data-t="card">법인카드 이용내역 (대조용)</button><button class="b" data-t="one">한 건 직접 입력</button></div>
+    <div id="p-csv"><textarea id="cv" placeholder="엑셀에서 머리글 행까지 복사해 붙여넣으세요.&#10;날짜	시간	직원	사용처	분류	금액	결제수단	받는곳	영수증	인원	메모"></textarea>
+      <div class="row"><button class="b p" id="cvGo">표로 추가</button><span class="hint">머리글을 자동으로 알아봅니다. 탭·쉼표 구분 모두 됩니다.</span></div></div>
+    <div id="p-card" hidden><textarea id="cd" placeholder="카드사 이용내역을 머리글까지 복사해 붙여넣으세요.&#10;이용일	이용시간	카드소지자	가맹점	이용금액"></textarea>
+      <div class="row"><button class="b p" id="cdGo">카드 내역으로 추가</button><span class="hint">‘보고했는데 카드에 없음’과 ‘카드는 썼는데 보고 안 함’을 찾고, 통장에서 빠져나간 카드대금과 합계를 비교합니다. 같은 줄은 두 번 들어가지 않습니다.</span></div></div>
+    <div id="p-one" hidden><button class="b p" id="oneGo">새 건 입력 창 열기</button></div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>검토 원장</h2>
+    <div class="tools">
+      <select id="fRisk"><option value="all">전체 위험도</option><option value="hi">고위험만</option><option value="md">확인 필요 이상</option></select>
+      <select id="fSt"><option value="all">전체 처리상태</option><option>미확인</option><option>소명요청</option><option>확인완료</option><option>반려</option></select>
+      <select id="fPay"><option value="">전체 결제수단</option><option>법인카드</option><option>계좌이체</option><option>개인카드</option><option>현금</option><option>기타</option></select>
+      <select id="fEmp"><option value="">전체 직원</option></select>
+      <select id="fMon"><option value="">전체 기간</option></select>
+      <input id="q" type="search" placeholder="사용처·받는 곳·메모 검색" style="flex:1 1 180px">
+      <button class="b" id="clr">필터 해제</button><button class="b" id="xls">엑셀로 저장</button>
+    </div>
+    <div style="overflow-x:auto"><table><thead><tr><th>판정</th><th>날짜</th><th>직원</th><th>사용처 / 내용</th><th class="n">금액</th><th>사유</th><th>처리</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+    <div class="row"><span class="hint" id="cnt"></span><button class="b s" id="more" hidden>더 보기</button></div>
+    <details><summary>자동 검사 기준</summary>
+      <div class="fgrid" style="margin-top:10px">
+        <label>1건 결재 한도 (원)<input id="cLim" type="number"></label>
+        <label>1인당 식대 한도 (원)<input id="cMeal" type="number"></label>
+        <label>심야 기준 (시작 시각, 0–23)<input id="cNight" type="number" min="0" max="23"></label>
+        <label class="w">개인용도 의심 업종 단어 (쉼표로 구분)<input id="cKw"></label>
+      </div>
+      <div class="row"><button class="b p" id="cSave">기준 저장</button></div>
+      <p class="hint">합계 40점 이상 고위험, 15점 이상 확인 필요. 카드내역에 없음 45 · 통장 출금 없음 45 · 중복 의심 40 · 미보고 사용 40 · 분할결제 35 · 한도 초과 30 · 의심 업종 30 · 1인 식대 초과 20 · 심야 20 · 증빙 없음 20 · 주말 15 · 한도 직전 15 · 딱 떨어지는 금액 10. 자동 판정은 의심 표시일 뿐이니 직원 소명과 증빙으로 확인하세요.</p>
+    </details>
+  </div>
+</section>
+
+<!-- ============ 통장 대조 ============ -->
+<section class="view" id="v-bank">
+  <div class="card">
+    <h2>대조할 통장 고르기 <span class="sub">통장관리에 불러온 거래내역으로 대조합니다</span></h2>
+    <div class="tools"><label class="hint">통장 <select id="bAcc"></select></label><label class="hint">시작일 <input type="date" id="bFrom"></label><label class="hint">종료일 <input type="date" id="bTo"></label><button class="b p" id="bLoad">다시 불러오기</button></div>
+    <div class="msg" id="bMsg"></div>
+  </div>
+  <div id="bBody">
+    <h3 class="title" id="bTitle"></h3>
+    <div class="verdict" id="bVerdict"></div>
+    <div class="kpis" id="bKpis"></div>
+    <div class="card"><h2>출금은 어디로 갔나</h2><div class="comp" id="comp"></div><div class="cl" id="compL"></div></div>
+    <div class="card">
+      <h2>통장 대조표</h2>
+      <div class="tools"><select id="bF"><option value="prob">문제 있는 줄만</option><option value="all">전체 거래</option><option value="out">출금만</option></select><input id="bQ" type="search" placeholder="적요·메모 검색" style="flex:1 1 180px"></div>
+      <div style="overflow-x:auto"><table><thead><tr><th>날짜</th><th>적요</th><th class="n">출금</th><th class="n">입금</th><th class="n">잔액</th><th>설명</th><th>조치</th></tr></thead><tbody id="btb"></tbody></table></div>
+      <div class="row"><span class="hint" id="bCnt"></span></div>
+    </div>
+    <div class="card"><h2>통장에서 안 나간 계좌이체 보고 <span class="sub">계좌이체로 보고했는데 이 기간 이 통장에 같은 금액 출금이 없는 건</span></h2><div id="bMiss"></div>
+      <details><summary>대조 방식</summary><p class="hint">① 각 줄의 잔액이 앞 줄 잔액 − 출금 + 입금과 같은지 봅니다. 다르면 그 사이 거래가 빠졌다는 뜻입니다. ② 출금마다 같은 금액의 계좌이체 보고(7일 이내)를 찾습니다. ③ 적요에 ‘카드’가 있으면 카드대금으로 보고 전월 카드내역 합계와 비교합니다. ④ 적요에 직원 이름이 있으면 그 직원의 개인카드·현금 보고 정산으로 봅니다. ⑤ 급여·세금·임대료처럼 보고가 없는 출금은 ‘조치’에서 고정 지출로 표시하세요. 통장관리에서 ‘계좌간이체’로 분류한 거래는 자동으로 계좌 간 이동으로 봅니다.</p></details></div>
+  </div>
+</section>
+
+<!-- ============ 기록 ============ -->
+<section class="view" id="v-log">
+  <div class="card">
+    <h2>처리 기록 <span class="sub">보고 접수, 상태 변경, 수정, 삭제, 카드내역 추가, 통장 표시를 모두 시각·처리한 사람과 함께 남깁니다</span></h2>
+    <div class="tools"><input id="lQ" type="search" placeholder="기록 검색" style="flex:1 1 200px"></div>
+    <div style="overflow-x:auto"><table><thead><tr><th>시각</th><th>처리한 사람</th><th>작업</th><th>내용</th></tr></thead><tbody id="ltb"></tbody></table></div>
+  </div>
+</section>
+
+<!-- ============ 직원: 보고 올리기 ============ -->
+<section class="view" id="v-submit">
+  <div class="grid2">
+    <form class="card" id="ef" novalidate>
+      <h2>새 결제 보고</h2>
+      <p class="hint" style="margin-top:-6px">카드·현금 사용, 거래처 송금 요청 모두 여기에 올려 주세요. 증빙(영수증, 세금계산서, 청구서)을 첨부하면 처리가 빨라집니다. 보고는 대표와 검토 담당자에게만 보입니다.</p>
+      <div class="fgrid">
+        <label class="w">내 이름<input id="eName" required autocomplete="name"></label>
+        <label>날짜<input id="eDate" type="date" required></label>
+        <label>시간<input id="eTime" type="time"></label>
+        <label class="w">사용처 (가맹점·거래처 이름)<input id="eMer" required maxlength="100"></label>
+        <label>분류<select id="eCat"><option>식대</option><option>교통비</option><option>접대비</option><option>회의비</option><option>소모품</option><option>유류비</option><option>숙박비</option><option>인쇄비</option><option>자재비</option><option>외주비</option><option>운송비</option><option>기타</option></select></label>
+        <label>금액 (원)<input id="eAmt" type="number" inputmode="numeric" min="1" required></label>
+        <label>결제수단<select id="ePay"><option>법인카드</option><option>계좌이체</option><option>개인카드</option><option>현금</option><option>기타</option></select></label>
+        <label>인원 (식대·접대)<input id="ePpl" type="number" min="0" inputmode="numeric"></label>
+        <label class="w" id="ePayeeL" hidden>받는 곳 (업체명, 은행, 계좌)<input id="ePayee" placeholder="예) (주)세종물류 국민 123-45-6789" maxlength="120"></label>
+        <label class="w">사용 목적<input id="eMemo" placeholder="예) A사 미팅 점심, 거래처 3명" maxlength="300"></label>
+        <label class="w">증빙 첨부 (사진·PDF, 여러 개 가능, 한 개 15MB까지)<input id="eAtt" type="file" accept="image/*,application/pdf" multiple></label>
+        <label class="ck w"><input id="eRc" type="checkbox" checked> 영수증·증빙 원본을 제출했거나 제출할 예정입니다</label>
+      </div>
+      <div class="row"><button class="b p" id="eGo">보고 제출</button></div>
+      <div class="msg" id="eMsg"></div>
+    </form>
+    <div class="card"><h2>내 보고</h2><div id="eList"></div></div>
+  </div>
+</section>
+</main>
+
+<dialog id="dlg">
+<form id="frm" method="dialog">
+  <h2 id="dlgT" style="margin-top:0">결제 건</h2>
+  <div class="fgrid">
+    <label>날짜<input id="fDate" type="date" required></label>
+    <label>시간<input id="fTime" type="time"></label>
+    <label>직원<input id="fEmp2"></label>
+    <label>분류<input id="fCat" placeholder="식대, 외주비…"></label>
+    <label class="w">사용처<input id="fMer" required></label>
+    <label>금액 (원)<input id="fAmt" type="number" required></label>
+    <label>인원<input id="fPpl" type="number" min="0"></label>
+    <label>결제수단<select id="fPay"><option>법인카드</option><option>계좌이체</option><option>개인카드</option><option>현금</option><option>기타</option></select></label>
+    <label>구분<select id="fSrc"><option value="report">직원 보고</option><option value="card">카드 내역</option></select></label>
+    <label class="w">받는 곳 (계좌이체)<input id="fPayee"></label>
+    <label class="ck w"><input id="fRc" type="checkbox"> 영수증 있음</label>
+    <label class="w">메모·목적<input id="fMemo"></label>
+    <label class="w">관리자 메모<input id="fNote" placeholder="소명 내용, 확인 결과 (소명요청·반려일 때 직원에게 보입니다)"></label>
+    <div class="w" id="fReplyW" hidden><span class="hint">직원 소명</span><div id="fReply" class="ei say"></div></div>
+    <div class="w"><span class="hint">증빙</span><div class="att" id="fAttL"></div><input id="fAtt" type="file" accept="image/*,application/pdf" multiple></div>
+  </div>
+  <div class="row"><button class="b p" value="ok" id="fOk">저장</button><button class="b" value="cancel" formnovalidate>취소</button></div>
+</form>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script src="/vendor/xlsx.full.min.js"></script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won=n=>(n<0?'−':'')+Math.abs(Math.round(n||0)).toLocaleString('ko-KR')+'원';
+const pad=n=>String(n).padStart(2,'0');
+const now=new Date(),YEAR=now.getFullYear(),TODAY=`${YEAR}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+const md=d=>String(d||'').slice(5).replace('-','/');
+const dnum=s=>{const[y,m,d]=String(s).split('-').map(Number);return Math.round(new Date(y,(m||1)-1,d||1).getTime()/864e5)};
+const norm=s=>String(s||'').replace(/\s|\(.*?\)|주식회사|㈜|\(주\)/g,'').toLowerCase();
+const sumA=a=>a.reduce((s,r)=>s+(+r.amount||0),0);
+const stamp=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2800);}
+function msg(el,t,err){const m=$(el);m.textContent=t;m.className='msg'+(err?' err':'');}
+function gate(h){document.body.classList.add('gated');$('#gate').innerHTML=h;}
+
+// ---------- 서버 ----------
+async function api(url,opt){let r;try{r=await fetch(url,{credentials:'same-origin',...opt});}catch(e){throw new Error('서버에 연결하지 못했습니다.');}
+  let d={};try{d=await r.json();}catch(e){}
+  if(r.status===401){gate('로그인 시간이 끝났습니다. 화면을 새로고침해서 다시 로그인해 주세요.');throw new Error('로그인이 필요합니다.');}
+  if(!r.ok||d.ok===false)throw new Error(d.error||('요청에 실패했습니다 ('+r.status+')'));return d;}
+const post=(url,body)=>api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+function fileType(f){if(f.type)return f.type;const e=(f.name.split('.').pop()||'').toLowerCase();return {jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',heic:'image/heic',pdf:'application/pdf'}[e]||'';}
+async function uploadAtt(id,files){let ok=0;const bad=[];for(const f of files){try{await api(`/api/payments/att?id=${encodeURIComponent(id)}&name=${encodeURIComponent(f.name)}`,{method:'POST',headers:{'Content-Type':fileType(f)},body:f});ok++;}catch(e){bad.push(f.name+': '+e.message);}}return {ok,bad};}
+const attLinks=(r)=>(r.att||[]).map((a,i)=>`<a href="/api/payments/att?id=${encodeURIComponent(r.id)}&aid=${encodeURIComponent(a.id)}" target="_blank" rel="noopener">📎 ${esc(a.name||'증빙 '+(i+1))}</a>`).join('');
+
+// ---------- 상태 ----------
+let ME=null,rows=[],marks={},cfg={lim:500000,meal:30000,night:22,kw:''},logs=[];
+let BANK=null,bankRows=[],RB={B:[],missing:[],none:[],brks:[]};
+let F={risk:'all',st:'all',emp:'',q:'',flag:'',pay:'',mon:''},limitN=150;
+const TRANSFER='계좌간이체';
+
+// ---------- 탭 ----------
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.v);});
+function go(v){document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  if(v==='bank')ensureBank();if(v==='log')loadLog();if(v==='submit')renderMine();window.scrollTo(0,0);}
+
+// ---------- 자동 검사 ----------
+function analyze(){
+  const rep=rows.filter(r=>r.src!=='card'),card=rows.filter(r=>r.src==='card');
+  const kws=String(cfg.kw||'').split(',').map(s=>s.trim()).filter(Boolean);
+  const res=new Map();const add=(r,k,w)=>{const o=res.get(r.id)||{flags:[],score:0};o.flags.push([k,w]);o.score+=w;res.set(r.id,o)};
+  const used=new Set();
+  if(card.length){for(const r of rep){if(r.pay!=='법인카드')continue;
+      const m=card.find(c=>!used.has(c.id)&&Math.round(c.amount)===Math.round(r.amount)&&Math.abs(dnum(c.date)-dnum(r.date))<=1);
+      if(m)used.add(m.id);else add(r,'카드내역에 없음',45)}
+    for(const c of card)if(!used.has(c.id))add(c,'미보고 사용',40);}
+  for(const r of RB.missing)add(r,'통장 출금 없음',45);
+  for(const r of rep){const a=+r.amount||0;
+    if(rep.some(o=>o!==r&&Math.round(o.amount)===Math.round(a)&&norm(o.merchant)===norm(r.merchant)&&Math.abs(dnum(o.date)-dnum(r.date))<=3))add(r,'중복 의심',40);
+    const same=rep.filter(o=>o.emp===r.emp&&o.date===r.date&&norm(o.merchant)===norm(r.merchant));
+    if(same.length>1&&sumA(same)>cfg.lim)add(r,'분할결제 의심',35);
+    if(r.pay!=='계좌이체'){if(a>cfg.lim)add(r,'한도 초과',30);else if(a>=cfg.lim*.9)add(r,'한도 직전',15)}
+    if(/식|회식|점심|저녁/.test(r.cat||'')&&+r.people>0&&a/+r.people>cfg.meal)add(r,'1인 식대 초과',20);
+    if(kws.some(k=>(r.merchant||'').includes(k)))add(r,'개인용도 의심 업종',30);
+    const wd=new Date(dnum(r.date)*864e5).getDay();if(wd===0||wd===6)add(r,'주말 사용',15);
+    if(r.time){const h=+r.time.split(':')[0];if(h>=cfg.night||h<6)add(r,'심야 사용',20)}
+    if(!r.receipt&&!(r.att&&r.att.length))add(r,'증빙 없음',20);
+    if(a>=100000&&a%10000===0&&r.pay!=='계좌이체')add(r,'딱 떨어지는 금액',10);}
+  for(const c of card){if(used.has(c.id))continue;if(kws.some(k=>(c.merchant||'').includes(k)))add(c,'개인용도 의심 업종',30);
+    if(c.time&&res.has(c.id)){const h=+c.time.split(':')[0];if(h>=cfg.night||h<6)add(c,'심야 사용',20)}}
+  for(const r of rows){const o=res.get(r.id)||{flags:[],score:0};r._flags=o.flags;r._score=o.score;r._lv=o.score>=40?'hi':o.score>=15?'md':'ok'}
+}
+const visible=()=>rows.filter(r=>r.src!=='card'||r._lv!=='ok');
+function filtered(){const q=F.q.trim().toLowerCase();
+  return visible().filter(r=>(F.risk==='all'||(F.risk==='hi'?r._lv==='hi':r._lv!=='ok'))&&(F.st==='all'||r.status===F.st)&&(!F.pay||r.pay===F.pay&&r.src!=='card')&&(!F.emp||r.emp===F.emp)&&(!F.mon||r.date.slice(0,7)===F.mon)&&(!F.flag||r._flags.some(f=>f[0]===F.flag))&&(!q||[r.merchant,r.memo,r.cat,r.note,r.payee,r.reply].join(' ').toLowerCase().includes(q)))
+   .sort((a,b)=>b._score-a._score||b.date.localeCompare(a.date));}
+function renderAll(){reconcile();analyze();renderReview();if(BANK)renderBank();}
+
+function renderReview(){
+  const rep=rows.filter(r=>r.src!=='card'),vis=visible();
+  const hi=vis.filter(r=>r._lv==='hi'),mdl=vis.filter(r=>r._lv==='md');
+  const open=vis.filter(r=>r._lv!=='ok'&&(r.status==='미확인'||r.status==='소명요청'));
+  const fr=[...hi,...mdl].filter(r=>r.src!=='card'),un=vis.filter(r=>r.src==='card');
+  const fresh=rep.filter(r=>r.status==='미확인').length;
+  $('#nNew').hidden=!fresh;$('#nNew').textContent=fresh;
+  $('#title').textContent=rows.length?`결제 보고 ${rep.length}건 중 ${fr.length}건, ${won(sumA(fr))} 확인 필요`:'아직 들어온 결제 보고가 없습니다';
+  $('#subt').textContent=rows.length?(un.length?`보고 없이 법인카드로 결제된 ${un.length}건(${won(sumA(un))})도 있습니다. `:'')+(hi.length?`고위험 ${hi.length}건부터 보세요. `:'고위험 건은 없습니다. ')+(fresh?`아직 처리 안 한 보고 ${fresh}건.`:''):'직원이 ‘보고 올리기’에서 올리거나, 아래에 엑셀 표를 붙여넣으면 여기에 쌓입니다.';
+  const card=rows.filter(r=>r.src==='card');
+  const K=[['총 보고액',won(sumA(rep)),''],['고위험',hi.length+'건','r'],['확인 필요',mdl.length+'건','a'],['미처리 의심',open.length+'건',''],['카드 대조',card.length?(card.length-un.length)+'/'+card.length+' 일치':'카드내역 없음','']];
+  $('#kpis').innerHTML=K.map(k=>`<div class="kpi ${k[2]}"><b>${esc(k[1])}</b><span>${k[0]}</span></div>`).join('');
+  const E={};for(const r of vis){const e=r.emp||'(미상)';E[e]=E[e]||{ok:0,md:0,hi:0,t:0};E[e][r._lv]+=+r.amount||0;E[e].t+=+r.amount||0}
+  const es=Object.entries(E).sort((a,b)=>b[1].t-a[1].t),mx=Math.max(1,...es.map(e=>e[1].t));
+  $('#emps').innerHTML=es.length?es.map(([n,o])=>`<div class="erow ${F.emp===n?'on':''}" data-e="${esc(n)}"><span class="nm">${esc(n)}</span><div class="bar" style="width:${(o.t/mx*100).toFixed(1)}%"><i style="width:${o.ok/o.t*100}%;background:var(--sl)"></i><i style="width:${o.md/o.t*100}%;background:var(--amb)"></i><i style="width:${o.hi/o.t*100}%;background:var(--red)"></i></div><span class="v">${won(o.t)}</span></div>`).join(''):'<p class="hint">아직 없습니다.</p>';
+  const T={};for(const r of vis)for(const f of r._flags)T[f[0]]=(T[f[0]]||0)+1;
+  const ts=Object.entries(T).sort((a,b)=>b[1]-a[1]);
+  $('#tally').innerHTML=ts.length?ts.map(([k,v])=>`<div class="trow ${F.flag===k?'on':''}" data-f="${esc(k)}"><span>${esc(k)}</span><b>${v}건</b></div>`).join(''):'<p class="hint">걸린 사유가 없습니다.</p>';
+  $('#fEmp').innerHTML='<option value="">전체 직원</option>'+es.map(e=>`<option>${esc(e[0])}</option>`).join('');$('#fEmp').value=F.emp;
+  const ms=[...new Set(rows.map(r=>r.date.slice(0,7)))].sort().reverse();$('#fMon').innerHTML='<option value="">전체 기간</option>'+ms.map(m=>`<option value="${m}">${m.replace('-','년 ')}월</option>`).join('');$('#fMon').value=F.mon;
+  const L=filtered(),lvT={hi:'고위험',md:'확인',ok:'정상'};
+  $('#tb').innerHTML=L.slice(0,limitN).map(r=>`<tr class="${r._lv}" data-id="${esc(r.id)}"><td><span class="stamp ${r._lv}">${lvT[r._lv]}</span></td>
+   <td class="d">${esc(md(r.date))}${r.time?' <span class="src">'+esc(r.time)+'</span>':''}</td><td>${esc(r.emp)}</td>
+   <td>${esc(r.merchant)}<br><span class="src">${r.src==='card'?'카드 내역 · ':''}${esc(r.pay)}${r.cat?' · '+esc(r.cat):''}${r.people?' · '+r.people+'명':''}${r.memo?' · '+esc(r.memo):''}${r.payee?' · '+esc(r.payee):''}</span>${r._bank?`<br><span class="fl g">통장 ${esc(md(r._bank.dt))} 출금과 연결</span>`:''}<div class="att">${attLinks(r)}</div>${r.reply?`<div class="ei say">직원 소명: ${esc(r.reply)}</div>`:''}</td>
+   <td class="n">${won(r.amount)}</td><td>${r._flags.map(f=>`<span class="fl ${f[1]<30?'m':''}">${esc(f[0])}</span>`).join('')}</td>
+   <td><select data-st><option ${r.status==='미확인'?'selected':''}>미확인</option><option ${r.status==='소명요청'?'selected':''}>소명요청</option><option ${r.status==='확인완료'?'selected':''}>확인완료</option><option ${r.status==='반려'?'selected':''}>반려</option></select>${r.note?'<br><span class="src">'+esc(r.note)+'</span>':''}</td>
+   <td style="white-space:nowrap"><button class="b s" data-ed>수정</button> <button class="b s d" data-del>삭제</button></td></tr>`).join('')||'<tr><td colspan="8" class="hint">조건에 맞는 건이 없습니다.</td></tr>';
+  $('#cnt').textContent=`${L.length}건 표시 · 합계 ${won(sumA(L))}`;$('#more').hidden=L.length<=limitN;
+}
+$('#emps').addEventListener('click',e=>{const r=e.target.closest('[data-e]');if(!r)return;F.emp=F.emp===r.dataset.e?'':r.dataset.e;renderReview();});
+$('#tally').addEventListener('click',e=>{const r=e.target.closest('[data-f]');if(!r)return;F.flag=F.flag===r.dataset.f?'':r.dataset.f;renderReview();});
+[['#fRisk','risk'],['#fSt','st'],['#fPay','pay'],['#fEmp','emp'],['#fMon','mon']].forEach(([id,k])=>$(id).addEventListener('change',e=>{F[k]=e.target.value;limitN=150;renderReview();}));
+$('#q').addEventListener('input',e=>{F.q=e.target.value;clearTimeout($('#q')._h);$('#q')._h=setTimeout(renderReview,200);});
+$('#clr').onclick=()=>{F={risk:'all',st:'all',emp:'',q:'',flag:'',pay:'',mon:''};['#fRisk','#fSt'].forEach(i=>$(i).value='all');['#fPay','#fEmp','#fMon','#q'].forEach(i=>$(i).value='');renderReview();};
+$('#more').onclick=()=>{limitN+=300;renderReview();};
+$('#tb').addEventListener('change',async e=>{if(!('st' in e.target.dataset))return;const id=e.target.closest('tr').dataset.id;const r=rows.find(x=>x.id===id);if(!r)return;
+  let note=r.note;if(e.target.value==='소명요청'||e.target.value==='반려'){const v=prompt(`${e.target.value} 사유를 적어 주세요. (직원에게 보입니다)`,r.note||'');if(v===null){e.target.value=r.status;return;}note=v;}
+  try{const d=await post('/api/payments/item',{id,status:e.target.value,note});Object.assign(r,d.item);renderAll();toast('처리 상태를 저장했습니다');}catch(err){e.target.value=r.status;toast(err.message);}});
+$('#tb').addEventListener('click',async e=>{const tr=e.target.closest('tr');if(!tr)return;const r=rows.find(x=>x.id===tr.dataset.id);if(!r)return;
+  if('ed' in e.target.dataset)openDlg(r);
+  if('del' in e.target.dataset){if(!confirm(`${r.emp||'-'} · ${r.merchant} · ${won(r.amount)}\n이 건을 삭제할까요? 첨부한 증빙도 함께 지워집니다.`))return;
+    try{await post('/api/payments/delete',{id:r.id});rows=rows.filter(x=>x!==r);renderAll();toast('삭제했습니다');}catch(err){toast(err.message);}}});
+$('#xls').onclick=()=>{const L=filtered();const ws=XLSX.utils.json_to_sheet(L.map(r=>({'판정':{hi:'고위험',md:'확인',ok:'정상'}[r._lv],'날짜':r.date,'시간':r.time,'직원':r.emp,'구분':r.src==='card'?'카드내역':'보고','사용처':r.merchant,'분류':r.cat,'금액':r.amount,'결제수단':r.pay,'받는 곳':r.payee,'인원':r.people||'','메모':r.memo,'사유':r._flags.map(f=>f[0]).join(', '),'처리':r.status,'관리자 메모':r.note,'직원 소명':r.reply||'','증빙 수':(r.att||[]).length})));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'결제 검토');XLSX.writeFile(wb,`결제검토_${TODAY}.xlsx`);};
+
+// ---------- 붙여넣기 ----------
+function normDate(s){s=String(s||'').trim();let m;
+  if(m=s.match(/(\d{4})[.\-\/년\s]+(\d{1,2})[.\-\/월\s]+(\d{1,2})/))return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);
+  if(m=s.match(/^(\d{4})(\d{2})(\d{2})/))return m[1]+'-'+m[2]+'-'+m[3];
+  if(m=s.match(/(\d{1,2})[.\-\/월\s]+(\d{1,2})/))return YEAR+'-'+pad(m[1])+'-'+pad(m[2]);return ''}
+const numv=s=>{const v=+String(s||'').replace(/[^\d.\-]/g,'');return isFinite(v)?v:0};
+function splitLine(l,d){if(d==='\t')return l.split('\t');const out=[];let cur='',q=false;for(const ch of l){if(ch==='"')q=!q;else if(ch===d&&!q){out.push(cur);cur=''}else cur+=ch}out.push(cur);return out}
+function table(txt,H,need){const lines=txt.split(/\r?\n/).filter(l=>l.trim());if(lines.length<2)return null;
+  const d=lines[0].includes('\t')?'\t':',';const head=splitLine(lines[0],d).map(s=>s.trim());const idx={};
+  for(const k in H){const i=head.findIndex((h,j)=>H[k].test(h)&&!Object.values(idx).includes(j));if(i>=0)idx[k]=i}
+  if(need.some(k=>idx[k]==null))return null;
+  return lines.slice(1).map(l=>{const c=splitLine(l,d).map(s=>s.trim());return k=>idx[k]!=null?c[idx[k]]||'':''});}
+const RH={date:/일자|날짜|이용일|승인일|거래일|date/i,time:/시간|시각|time/i,emp:/이름|직원|사용자|성명|소지자|담당|employee/i,merchant:/가맹점|사용처|상호|거래처|업체|merchant/i,cat:/분류|항목|계정|용도|구분|category/i,amount:/금액|합계|amount/i,pay:/결제|수단/,payee:/받는|수취|입금처|계좌/,receipt:/영수증|증빙/,people:/인원/,memo:/메모|비고|내용|목적|적요/};
+function parseReports(txt,src){const T=table(txt,RH,['date','amount']);if(!T)return null;
+  return T.map(g=>{const tm=(g('time').match(/(\d{1,2}):(\d{2})/)||[]);const rc=g('receipt');const pay=g('pay');
+    return{date:normDate(g('date')),time:tm[1]?pad(tm[1])+':'+tm[2]:'',emp:g('emp'),merchant:g('merchant'),cat:g('cat'),amount:Math.abs(numv(g('amount'))),
+      pay:src==='card'?'법인카드':(/이체|송금/.test(pay)?'계좌이체':/개인/.test(pay)?'개인카드':/현금/.test(pay)?'현금':'법인카드'),payee:g('payee'),receipt:src==='card'?true:(!!rc&&/[o○유있yY1v✓]/.test(rc)),people:numv(g('people'))||0,memo:g('memo')}}).filter(r=>r.date&&r.amount);}
+$('#inTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#inTabs button').forEach(x=>x.classList.toggle('on',x===b));['csv','card','one'].forEach(k=>$('#p-'+k).hidden=k!==b.dataset.t);});
+async function addPasted(el,src,btn){const list=parseReports($(el).value,src);if(!list){msg('#msg','머리글에서 날짜와 금액 열을 찾지 못했습니다. 첫 줄에 머리글이 있는지 확인하세요.',1);return;}
+  if(!list.length){msg('#msg','추가할 건을 찾지 못했습니다.',1);return;}
+  $(btn).disabled=true;try{const d=await post('/api/payments/items',{src,items:list});rows.push(...d.items);$(el).value='';renderAll();msg('#msg',`${d.items.length}건을 추가했습니다.`+(d.dup?` 이미 있던 ${d.dup}건은 건너뛰었습니다.`:''));}
+  catch(e){msg('#msg',e.message,1);}finally{$(btn).disabled=false;}}
+$('#cvGo').onclick=()=>addPasted('#cv','report','#cvGo');
+$('#cdGo').onclick=()=>addPasted('#cd','card','#cdGo');
+$('#oneGo').onclick=()=>openDlg(null);
+
+// ---------- 수정 창 ----------
+let dlgRow=null;
+function openDlg(r){dlgRow=r;$('#dlgT').textContent=r?'결제 건 수정':'새 결제 건';
+  const v=r||{date:TODAY,time:'',emp:'',cat:'',merchant:'',amount:'',people:'',pay:'법인카드',src:'report',payee:'',receipt:false,memo:'',note:''};
+  $('#fDate').value=v.date;$('#fTime').value=v.time||'';$('#fEmp2').value=v.emp||'';$('#fCat').value=v.cat||'';$('#fMer').value=v.merchant||'';$('#fAmt').value=v.amount||'';$('#fPpl').value=v.people||'';
+  $('#fPay').value=v.pay||'법인카드';$('#fSrc').value=v.src||'report';$('#fPayee').value=v.payee||'';$('#fRc').checked=!!v.receipt;$('#fMemo').value=v.memo||'';$('#fNote').value=v.note||'';
+  $('#fReplyW').hidden=!(r&&r.reply);$('#fReply').textContent=r&&r.reply||'';$('#fAttL').innerHTML=r?attLinks(r)||'<span class="hint">없음</span>':'';$('#fAtt').value='';$('#dlg').showModal();}
+$('#frm').addEventListener('submit',async e=>{if(e.submitter&&e.submitter.value!=='ok')return;e.preventDefault();
+  const body={id:dlgRow&&dlgRow.id,date:$('#fDate').value,time:$('#fTime').value,emp:$('#fEmp2').value.trim(),cat:$('#fCat').value.trim(),merchant:$('#fMer').value.trim(),amount:$('#fAmt').value,people:$('#fPpl').value,pay:$('#fPay').value,src:$('#fSrc').value,payee:$('#fPayee').value.trim(),receipt:$('#fRc').checked,memo:$('#fMemo').value.trim(),note:$('#fNote').value.trim()};
+  if(!body.date||!+body.amount||!body.merchant){toast('날짜·사용처·금액을 적어 주세요');return;}
+  $('#fOk').disabled=true;
+  try{const d=await post('/api/payments/item',body);let r=rows.find(x=>x.id===d.item.id);if(r)Object.assign(r,d.item);else{r=d.item;rows.push(r);}
+    const files=[...$('#fAtt').files];if(files.length){const u=await uploadAtt(r.id,files);if(u.bad.length)toast('일부 증빙을 올리지 못했습니다: '+u.bad.join(', '));await reloadAll();}
+    $('#dlg').close();renderAll();toast('저장했습니다');}
+  catch(err){toast(err.message);}finally{$('#fOk').disabled=false;}});
+
+// ---------- 검사 기준 ----------
+function fillCfg(){$('#cLim').value=cfg.lim;$('#cMeal').value=cfg.meal;$('#cNight').value=cfg.night;$('#cKw').value=cfg.kw;}
+$('#cSave').onclick=async()=>{try{const d=await post('/api/payments/cfg',{lim:$('#cLim').value,meal:$('#cMeal').value,night:$('#cNight').value,kw:$('#cKw').value});cfg=d.cfg;fillCfg();renderAll();toast('검사 기준을 저장했습니다');}catch(e){toast(e.message);}};
+
+// ---------- 통장 대조 ----------
+const CAT={report:['보고 연결','#2e6f8e'],reimb:['직원 정산','#5b93ad'],card:['카드대금','#7fb0c6'],fixed:['고정 지출','#9aa7a0'],transfer:['계좌 간 이동','#cfd9d3'],ok:['확인함','#a8c7b6'],sus:['의심 표시','#b26a00'],none:['설명 안 된 출금','#d1342b']};
+async function ensureBank(){if(BANK!==null)return;if(!ME.canBank){$('#bMsg').textContent='통장 대조는 통장관리 권한도 있어야 합니다. 대표자에게 요청하세요.';$('#bBody').hidden=true;BANK=false;return;}
+  try{const d=await api('/api/bank/state');BANK=d;const accs=d.meta.accounts.slice().sort((a,b)=>(a.kind===b.kind?0:a.kind==='company'?-1:1)||(a.company||'').localeCompare(b.company||'','ko'));
+    if(!accs.length){$('#bMsg').textContent='통장관리에 등록된 계좌가 없습니다. 먼저 통장관리에서 계좌와 거래내역을 넣어 주세요.';$('#bBody').hidden=true;return;}
+    const cnt={};d.txs.forEach(t=>cnt[t.acc]=(cnt[t.acc]||0)+1);
+    $('#bAcc').innerHTML=accs.map(a=>`<option value="${a.id}">${a.company?esc(a.company)+' · ':''}${esc(a.bank)} ${esc(a.name)}${a.num?' ('+esc(a.num)+')':''} — ${(cnt[a.id]||0).toLocaleString()}건</option>`).join('');
+    const best=accs.slice().sort((a,b)=>(cnt[b.id]||0)-(cnt[a.id]||0))[0];$('#bAcc').value=best.id;
+    const ds=d.txs.filter(t=>t.acc===best.id).map(t=>t.date).sort();const last=ds[ds.length-1]||TODAY;
+    $('#bFrom').value=last.slice(0,7)+'-01';$('#bTo').value='';pickBank();}
+  catch(e){$('#bMsg').textContent='통장 자료를 불러오지 못했습니다: '+e.message;BANK=null;}}
+function pickBank(){if(!BANK)return;const acc=$('#bAcc').value,f=$('#bFrom').value,to=$('#bTo').value;
+  bankRows=BANK.txs.filter(t=>t.acc===acc&&(!f||t.date>=f)&&(!to||t.date<=to)).map(t=>{const m=marks[t.id]||{};return{bid:t.id,dt:t.date,time:(t.time||'').slice(0,5),tm:t.time||'',desc:t.desc+(t.kind&&!t.desc.includes(t.kind)?' '+t.kind:''),out:t.outAmt||0,in:t.inAmt||0,bal:t.bal,ord:t.seq||0,cat0:t.cat||'',tag:m.tag||(t.cat===TRANSFER?'transfer':''),link:m.link||'',note:m.note||'',auto:!m.tag&&t.cat===TRANSFER}});
+  $('#bBody').hidden=false;$('#bMsg').textContent=bankRows.length?'':'이 기간에 거래가 없습니다. 기간을 바꿔 보세요.';renderAll();}
+['#bAcc','#bFrom','#bTo'].forEach(i=>$(i).addEventListener('change',pickBank));
+$('#bLoad').onclick=()=>{BANK=null;ensureBank();};
+function reconcile(){
+  const B=[...bankRows].sort((a,b)=>a.dt.localeCompare(b.dt)||a.tm.localeCompare(b.tm)||a.ord-b.ord);
+  for(const r of rows)r._bank=null;
+  const reps=rows.filter(r=>r.src!=='card'&&r.status!=='반려');const used=new Set();
+  B.forEach((b,i)=>{b._brk=0;b._cat='';b._reps=[];b._hint='';b._cmp=null;
+    if(i>0&&b.bal!=null&&B[i-1].bal!=null){const d=b.bal-(B[i-1].bal-b.out+b.in);if(Math.abs(d)>0.5)b._brk=d}});
+  const take=(b,cat,list)=>{b._cat=cat;b._reps=list;for(const r of list){used.add(r.id);r._bank=b}};
+  for(const b of B){if(b.out<=0){b._cat='in';continue}
+    if(b.link){const r=reps.find(x=>x.id===b.link);if(r){take(b,'report',[r]);continue}}
+    if(b.tag)b._cat=b.tag;}
+  for(const b of B){if(b._cat)continue;
+    const r=reps.find(x=>!used.has(x.id)&&x.pay==='계좌이체'&&Math.round(x.amount)===Math.round(b.out)&&Math.abs(dnum(x.date)-dnum(b.dt))<=7);if(r)take(b,'report',[r])}
+  const emps=[...new Set(reps.map(r=>r.emp).filter(n=>n&&n.length>=2))];
+  for(const b of B){if(b._cat)continue;
+    if(/카드/.test(b.desc)){b._cat='card';continue}
+    const e=emps.find(n=>b.desc.includes(n));
+    if(e){const cand=reps.filter(x=>!used.has(x.id)&&x.emp===e&&(x.pay==='개인카드'||x.pay==='현금')&&dnum(x.date)<=dnum(b.dt)+1);
+      const one=cand.find(x=>Math.round(x.amount)===Math.round(b.out));if(one){take(b,'reimb',[one]);continue}
+      if(cand.length&&Math.round(sumA(cand))===Math.round(b.out)){take(b,'reimb',cand);continue}
+      b._hint=`${e} 직원 이름으로 나간 출금입니다. 맞는 정산 보고가 없습니다.`}}
+  const cards=rows.filter(r=>r.src==='card');
+  for(const b of B){
+    if(b._cat==='card'){const[y,m]=b.dt.split('-').map(Number);const pk=m===1?(y-1)+'-12':y+'-'+pad(m-1);const c=cards.filter(r=>r.date.slice(0,7)===pk);b._cmp=c.length?{k:pk,sum:sumA(c)}:null}
+    if(!b._cat){b._cat='none';
+      if(!b._hint){const h=reps.find(x=>!used.has(x.id)&&x.pay==='계좌이체'&&Math.abs(dnum(x.date)-dnum(b.dt))<=14&&(norm(b.desc).includes(norm(x.payee||x.merchant).slice(0,3))||norm(x.payee||x.merchant).includes(norm(b.desc).slice(0,3))));
+        if(h)b._hint=`${h.merchant} 보고 금액은 ${won(h.amount)}입니다. 출금과 ${won(b.out-h.amount)} 차이.`}}}
+  const min=B.length?B[0].dt:'',max=B.length?B[B.length-1].dt:'';
+  const missing=B.length?reps.filter(r=>r.pay==='계좌이체'&&!used.has(r.id)&&r.date>=min&&dnum(r.date)<=dnum(max)-3):[];
+  const totIn=B.reduce((s,b)=>s+b.in,0),totOut=B.reduce((s,b)=>s+b.out,0);
+  const start=B.length&&B[0].bal!=null?B[0].bal+B[0].out-B[0].in:0,end=B.length?B[B.length-1].bal||0:0;
+  RB={B,min,max,missing,totIn,totOut,start,end,brks:B.filter(b=>b._brk),none:B.filter(b=>b._cat==='none'||b._cat==='sus')};
+}
+function renderBank(){const R=RB,B=R.B;
+  const unex=R.none,unSum=unex.reduce((s,b)=>s+b.out,0),brkSum=R.brks.reduce((s,b)=>s+b._brk,0);
+  const bad=unex.length+R.brks.length+R.missing.length;$('#nBank').hidden=!bad;$('#nBank').textContent=bad;
+  if(!B.length){$('#bTitle').textContent='';$('#bVerdict').innerHTML='';$('#bKpis').innerHTML='';$('#comp').innerHTML='';$('#compL').innerHTML='';$('#btb').innerHTML='<tr><td colspan="7" class="hint">거래가 없습니다.</td></tr>';$('#bMiss').innerHTML='';$('#bCnt').textContent='';return;}
+  $('#bTitle').textContent=unex.length?`${md(R.min)}–${md(R.max)} 출금 ${won(R.totOut)} 중 ${won(unSum)}이 설명되지 않습니다`:`${md(R.min)}–${md(R.max)} 출금 ${won(R.totOut)}이 모두 설명됩니다`;
+  const ok=!R.brks.length;
+  $('#bVerdict').innerHTML=ok?`<b style="color:var(--sl)">잔액 계산 일치</b><span class="sub">시작 잔액 + 입금 − 출금 = 통장 잔액 ${esc(won(R.end))}</span>`:`<b style="color:var(--red)">잔액 ${esc(won(brkSum))} 불일치</b><span class="sub">${R.brks.slice(0,5).map(b=>esc(md(b.dt))+' '+esc(b.desc)+' 앞').join(', ')}에 통장관리에 없는 거래가 있습니다. 그 기간 은행 엑셀을 다시 불러와 주세요.</span>`;
+  const K=[['시작 잔액',won(R.start),''],['입금 합계',won(R.totIn),''],['출금 합계',won(R.totOut),''],['통장 잔액',won(R.end),ok?'g':'r'],['설명 안 된 출금',unex.length+'건 '+won(unSum),unex.length?'r':'g'],['출금 없는 보고',R.missing.length+'건',R.missing.length?'a':'g']];
+  $('#bKpis').innerHTML=K.map(k=>`<div class="kpi ${k[2]}"><b>${esc(k[1])}</b><span>${k[0]}</span></div>`).join('');
+  const C={};for(const b of B)if(b.out>0)C[b._cat]=(C[b._cat]||0)+b.out;const ks=Object.keys(CAT).filter(k=>C[k]);
+  $('#comp').innerHTML=ks.map(k=>`<i style="width:${C[k]/R.totOut*100}%;background:${CAT[k][1]}" title="${CAT[k][0]}"></i>`).join('');
+  $('#compL').innerHTML=ks.map(k=>`<span><i style="background:${CAT[k][1]}"></i>${CAT[k][0]}</span><span class="src">${(C[k]/R.totOut*100).toFixed(1)}%</span><b class="v">${won(C[k])}</b>`).join('');
+  const f=$('#bF').value,q=$('#bQ').value.trim().toLowerCase();
+  const L=[...B].reverse().filter(b=>(f==='all'||(f==='out'?b.out>0:(b._cat==='none'||b._cat==='sus'||b._brk||(b._cmp&&Math.round(b._cmp.sum)!==Math.round(b.out)))))&&(!q||(b.desc+' '+b.note).toLowerCase().includes(q)));
+  const opts=b=>{if(b.out<=0)return '';const cand=rows.filter(r=>r.src!=='card'&&r.status!=='반려'&&(!r._bank||r._bank===b)&&Math.abs(dnum(r.date)-dnum(b.dt))<=31).sort((x,y)=>Math.abs(x.amount-b.out)-Math.abs(y.amount-b.out)).slice(0,8);
+    const cur=b.link?'link:'+b.link:(b.auto?'':b.tag);
+    return `<select data-bt><option value="">자동 판단</option><option value="fixed" ${cur==='fixed'?'selected':''}>고정 지출 (급여·세금·임대료)</option><option value="card" ${cur==='card'?'selected':''}>카드대금</option><option value="transfer" ${cur==='transfer'?'selected':''}>회사 계좌 간 이동</option><option value="ok" ${cur==='ok'?'selected':''}>확인함 (기타)</option><option value="sus" ${cur==='sus'?'selected':''}>의심 표시</option>${cand.length?'<optgroup label="이 보고와 연결">'+cand.map(r=>`<option value="link:${esc(r.id)}" ${cur==='link:'+r.id?'selected':''}>${esc(md(r.date))} ${esc(r.emp)} · ${esc(r.merchant)} ${esc(won(r.amount))}</option>`).join('')+'</optgroup>':''}</select><br><input data-bn value="${esc(b.note)}" placeholder="메모" style="margin-top:4px;width:12em">`;};
+  const desc=b=>{const c=CAT[b._cat];let s='';
+    if(b._cat==='in')s='<span class="src">입금</span>';
+    else if(b._cat==='report'||b._cat==='reimb')s=`<span class="fl g">${c[0]}</span> ${b._reps.map(r=>esc(r.emp)+' · '+esc(r.merchant)+(b._reps.length>1?' '+esc(won(r.amount)):'')).join(', ')}${b._cat==='report'&&b._reps[0].status!=='확인완료'?' <span class="warn">보고가 아직 승인 전</span>':''}`;
+    else if(b._cat==='card')s=`<span class="fl g">카드대금</span> `+(b._cmp?(Math.round(b._cmp.sum)===Math.round(b.out)?`<span class="src">${esc(b._cmp.k)} 카드내역 합계와 일치</span>`:`<span class="warn">${esc(b._cmp.k)} 카드내역 합계 ${esc(won(b._cmp.sum))}와 ${esc(won(b.out-b._cmp.sum))} 차이</span>`):'<span class="src">비교할 전월 카드내역이 없습니다</span>');
+    else if(b._cat==='none')s=`<span class="fl">설명 안 된 출금</span>${b._hint?'<br><span class="src">'+esc(b._hint)+'</span>':''}`;
+    else if(b._cat==='sus')s='<span class="fl">의심 표시</span>';
+    else s=`<span class="fl g">${c[0]}</span>${b.auto?' <span class="src">통장관리 분류</span>':''}`;
+    if(b._brk)s+=`<br><span class="fl">잔액 끊김 ${esc(won(b._brk))}</span>`;if(b.note&&b.out<=0)s+=`<br><span class="src">${esc(b.note)}</span>`;return s};
+  $('#btb').innerHTML=L.slice(0,400).map(b=>`<tr class="${b._cat==='none'||b._brk?'hi':b._cat==='sus'?'md':''}" data-b="${esc(b.bid)}"><td class="d">${esc(md(b.dt))}${b.time?' <span class="src">'+esc(b.time)+'</span>':''}</td><td>${esc(b.desc)}</td><td class="n">${b.out?won(b.out):''}</td><td class="n">${b.in?won(b.in):''}</td><td class="n">${b.bal!=null?won(b.bal):''}</td><td>${desc(b)}</td><td>${opts(b)}</td></tr>`).join('')||'<tr><td colspan="7" class="hint">문제 있는 줄이 없습니다. 👍</td></tr>';
+  $('#bCnt').textContent=`${L.length}줄 표시 · 전체 ${B.length}줄`+(L.length>400?' · 앞 400줄만 보입니다':'');
+  $('#bMiss').innerHTML=R.missing.length?`<div style="overflow-x:auto"><table><thead><tr><th>날짜</th><th>직원</th><th>받는 곳</th><th class="n">금액</th><th>상태</th></tr></thead><tbody>${R.missing.map(r=>`<tr class="hi"><td class="d">${esc(md(r.date))}</td><td>${esc(r.emp)}</td><td>${esc(r.payee||r.merchant)}</td><td class="n">${won(r.amount)}</td><td>${esc(r.status)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">없습니다.</p>';}
+['#bF','#bQ'].forEach(i=>$(i).addEventListener('input',()=>renderBank()));
+async function saveMark(tr){const b=bankRows.find(x=>x.bid===tr.dataset.b);if(!b)return;const v=tr.querySelector('[data-bt]').value,note=tr.querySelector('[data-bn]').value.trim();
+  const body={tx:b.bid,tag:v.startsWith('link:')?'':v,link:v.startsWith('link:')?v.slice(5):'',note,label:`${md(b.dt)} ${b.desc} ${won(b.out)}`};
+  try{const d=await post('/api/payments/mark',body);if(d.mark)marks[b.bid]=d.mark;else delete marks[b.bid];
+    b.tag=d.mark?d.mark.tag:(b.cat0===TRANSFER?'transfer':'');b.auto=!d.mark&&b.cat0===TRANSFER;b.link=d.mark?d.mark.link:'';b.note=d.mark?d.mark.note:'';renderAll();toast('표시를 저장했습니다');}
+  catch(e){toast(e.message);}}
+$('#btb').addEventListener('change',e=>{const tr=e.target.closest('tr');if(tr&&('bt' in e.target.dataset||'bn' in e.target.dataset))saveMark(tr);});
+
+// ---------- 기록 ----------
+async function loadLog(){try{logs=(await api('/api/payments/log')).logs;renderLog();}catch(e){$('#ltb').innerHTML=`<tr><td colspan="4" class="hint">${esc(e.message)}</td></tr>`;}}
+function renderLog(){const q=$('#lQ').value.trim().toLowerCase();const L=logs.filter(e=>!q||(e.by+' '+e.act+' '+e.detail).toLowerCase().includes(q));
+  $('#ltb').innerHTML=L.slice(0,500).map(e=>`<tr><td class="d">${esc(stamp(e.at))}</td><td>${esc(e.by)}</td><td style="white-space:nowrap">${esc(e.act)}</td><td>${esc(e.detail)}</td></tr>`).join('')||'<tr><td colspan="4" class="hint">아직 기록이 없습니다.</td></tr>';}
+$('#lQ').addEventListener('input',renderLog);
+
+// ---------- 직원: 보고 올리기 ----------
+const ST_E={'미확인':['검토 중','w'],'소명요청':['소명 요청','q'],'확인완료':['승인','ok'],'반려':['반려','no']};
+$('#ePay').addEventListener('change',()=>{$('#ePayeeL').hidden=$('#ePay').value!=='계좌이체';});
+$('#eDate').value=TODAY;$('#eName').value=localStorage.getItem('hs_pay_name')||'';
+$('#ef').addEventListener('submit',async e=>{e.preventDefault();
+  const body={emp:$('#eName').value.trim(),date:$('#eDate').value,time:$('#eTime').value,merchant:$('#eMer').value.trim(),cat:$('#eCat').value,amount:$('#eAmt').value,pay:$('#ePay').value,people:$('#ePpl').value,payee:$('#ePay').value==='계좌이체'?$('#ePayee').value.trim():'',memo:$('#eMemo').value.trim(),receipt:$('#eRc').checked};
+  if(!body.emp||!body.date||!body.merchant||!(+body.amount>0)){msg('#eMsg','이름·날짜·사용처·금액을 적어 주세요.',1);return;}
+  if(body.pay==='계좌이체'&&!body.payee){msg('#eMsg','계좌이체는 받는 곳(업체·은행·계좌)을 적어 주세요.',1);return;}
+  $('#eGo').disabled=true;msg('#eMsg','올리는 중…');
+  try{const d=await post('/api/payments/submit',body);localStorage.setItem('hs_pay_name',body.emp);
+    const files=[...$('#eAtt').files];let note='';if(files.length){const u=await uploadAtt(d.item.id,files);if(u.bad.length)note=' 일부 증빙은 올리지 못했습니다: '+u.bad.join(', ');}
+    ['#eMer','#eAmt','#ePpl','#ePayee','#eMemo','#eTime'].forEach(i=>$(i).value='');$('#eAtt').value='';
+    msg('#eMsg','제출했습니다. 처리 결과는 ‘내 보고’에서 볼 수 있습니다.'+note,!!note);await reloadAll();}
+  catch(err){msg('#eMsg',err.message,1);}finally{$('#eGo').disabled=false;}});
+function renderMine(){const L=(ME.items||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt).localeCompare(String(a.createdAt)));
+  $('#eList').innerHTML=L.length?L.map(r=>{const st=ST_E[r.status]||['검토 중','w'];const open=r.status==='미확인'||r.status==='소명요청';
+    return `<div class="ei" data-id="${esc(r.id)}"><div class="top"><div><b>${esc(r.merchant)}</b> <span class="src">${esc(md(r.date))} · ${esc(r.pay)}${r.cat?' · '+esc(r.cat):''}</span><div class="att">${attLinks(r)}</div></div><div style="text-align:right"><b>${won(r.amount)}</b><br><span class="st ${st[1]}">${st[0]}</span></div></div>
+    ${r.note?`<div class="say">관리자: ${esc(r.note)}</div>`:''}
+    ${r.reply?`<div class="src" style="margin-top:4px">내 소명: ${esc(r.reply)}</div>`:''}
+    ${r.status==='소명요청'?`<div class="row"><input data-reply placeholder="소명 내용을 적어 주세요" style="flex:1 1 200px" maxlength="500"><button class="b s p" data-send>소명 보내기</button></div>`:''}
+    ${open?`<div class="row"><label class="b s" style="cursor:pointer">📎 증빙 더 붙이기<input type="file" data-more accept="image/*,application/pdf" multiple hidden></label>${r.status==='미확인'?'<button class="b s d" data-cancel>보고 취소</button>':''}</div>`:''}</div>`;}).join(''):'<p class="hint">아직 올린 보고가 없습니다.</p>';}
+$('#eList').addEventListener('click',async e=>{const box=e.target.closest('.ei');if(!box)return;const id=box.dataset.id;
+  if('send' in e.target.dataset){const v=box.querySelector('[data-reply]').value.trim();if(!v){toast('소명 내용을 적어 주세요');return;}
+    try{await post('/api/payments/mine',{id,reply:v});await reloadAll();toast('소명을 보냈습니다');}catch(err){toast(err.message);}}
+  if('cancel' in e.target.dataset){if(!confirm('이 보고를 취소할까요? 붙인 증빙도 함께 지워집니다.'))return;try{await post('/api/payments/mine',{id,remove:true});await reloadAll();toast('취소했습니다');}catch(err){toast(err.message);}}});
+$('#eList').addEventListener('change',async e=>{if(!('more' in e.target.dataset))return;const id=e.target.closest('.ei').dataset.id;const u=await uploadAtt(id,[...e.target.files]);
+  toast(u.bad.length?'일부를 올리지 못했습니다: '+u.bad.join(', '):`증빙 ${u.ok}개를 붙였습니다`);await reloadAll();});
+
+// ---------- 시작 ----------
+async function reloadAll(){ME=await api('/api/payments/me');
+  if(ME.reviewer){const d=await api('/api/payments/all');rows=d.items;marks=d.marks;cfg=d.cfg;fillCfg();
+    if(BANK)pickBank();else renderAll();}
+  renderMine();$('#hdrInfo').textContent=ME.reviewer?`검토 권한 · ${ME.username}`:ME.username;}
+(async()=>{
+  try{await reloadAll();}catch(e){if(!/로그인/.test(e.message))gate(esc(e.message));return;}
+  document.body.classList.toggle('reviewer',!!ME.reviewer);document.body.classList.remove('gated');
+  go(ME.reviewer?'review':'submit');
+})();
+</script>
+</body>
+</html>
