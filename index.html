@@ -441,7 +441,7 @@ function editReport(id,r){
   const common=' data-report-field="'+key+'" '+(type==='date'||type==='number'?'type="'+type+'"':'');
   return '<label style="display:block;margin:10px 0">'+esc(label)+(type==='textarea'?'<textarea'+common+' rows="3" style="display:block;width:100%">'+esc(value)+'</textarea>':'<input'+common+' value="'+esc(value)+'" style="display:block;width:100%">')+'</label>';
  }).join('');
- $('wrDetail').innerHTML='<h3>업무보고 수정</h3><p>대표자 승인 전 보고서만 수정할 수 있습니다.</p><form id="wrEditForm">'+fields+'<div class="actions"><button type="submit" class="btn primary">수정 저장</button><button type="button" class="btn" id="wrEditCancel">취소</button></div></form>';
+ $('wrDetail').innerHTML='<h3>업무보고 수정</h3><p>승인 전에는 작성자가 수정할 수 있으며, 승인 이후에는 대표자 권한으로만 관리할 수 있습니다.</p><form id="wrEditForm">'+fields+'<div class="actions"><button type="submit" class="btn primary">수정 저장</button><button type="button" class="btn" id="wrEditCancel">취소</button></div></form>';
  $('wrEditCancel').addEventListener('click',()=>viewReport(id));
  $('wrEditForm').addEventListener('submit',async e=>{
   e.preventDefault();const button=e.currentTarget.querySelector('button[type="submit"]');button.disabled=true;
