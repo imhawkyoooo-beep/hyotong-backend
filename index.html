@@ -61,6 +61,7 @@ ul.alerts li.ok{background:#f0fdf4;color:#166534;cursor:default}
 .wr-report-cards{display:grid;gap:6px}.wr-report-card{border:1px solid #e1ece5;border-radius:8px;padding:7px 11px;background:#fff;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"meta action" "title action" "author action";align-items:center;column-gap:12px;row-gap:2px}.wr-report-meta{grid-area:meta;font-size:11px;color:#718078;line-height:1.35}.wr-report-author{grid-area:author;font-size:11px;color:#718078;line-height:1.35}.wr-report-open{grid-area:title;border:0;background:transparent;color:#17664d;text-align:left;font:inherit;font-size:14px;font-weight:700;padding:1px 0;cursor:pointer;white-space:normal;overflow-wrap:anywhere;line-height:1.35}.wr-report-card>.btn{grid-area:action;white-space:nowrap;align-self:center}.wr-report-open:focus-visible,.wr-report-card .btn:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}@media(max-width:600px){.wr-report-card{grid-template-columns:minmax(0,1fr);grid-template-areas:"meta" "title" "author" "action"}.wr-report-card>.btn{justify-self:start;margin-top:3px}.wr-report-toolbar input{max-width:none!important;min-width:100%!important}}
 .brief-list{display:grid;gap:10px}.brief-item{padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;background:#fafafa}.brief-item a{font-weight:700;color:#1f2937}.brief-item p{margin:5px 0 0;color:#6b7280;font-size:13px}.brief-meta{font-size:11px;color:#9ca3af;margin-top:5px}.idiom-hanja{font-family:'Batang','Noto Serif KR',serif;font-size:28px;letter-spacing:.12em;color:#a77c3b}.idiom-title{font-size:20px;font-weight:700;margin:5px 0;color:#14243c}.idiom-meaning{color:#4b5563;margin:5px 0}.idiom-date{font-size:12px;color:#9ca3af}
 .dashboard-idiom{width:70%;display:grid;grid-template-columns:minmax(150px,.28fr) 1fr;align-items:center;gap:14px;margin:0 auto 20px;padding:14px 28px;border:1px solid #d7c39e;border-radius:14px;background:linear-gradient(110deg,#e5f5ed 0%,#fffdf7 52%,#fde9df 100%);box-shadow:0 3px 12px #1f51300d}.dashboard-idiom-head{display:flex;flex-direction:column;gap:7px}.dashboard-wisdom-type{display:inline-flex;align-self:flex-start;align-items:center;border-radius:999px;background:#1d5948;color:#fff;padding:7px 13px;font-size:14px;font-weight:700}.dashboard-idiom-tabs button{border:1px solid #cbded4;background:#fff;color:#315d50;border-radius:999px;padding:5px 13px;font-weight:700;cursor:pointer}.dashboard-idiom-tabs button.active{background:#1d5948;color:#fff;border-color:#1d5948}.wisdom-quote{font-size:clamp(19px,2vw,26px);font-weight:700;line-height:1.55;color:#1d5948}.wisdom-attribution{margin-top:5px;color:#47584f;font-weight:700}.wisdom-attribution span{font-size:12px;color:#839188;font-weight:400;margin-left:8px}.dashboard-idiom-label{font-size:13px;font-weight:800;letter-spacing:.12em;color:#98713b}.dashboard-idiom-label span{display:block;font-size:25px;letter-spacing:0;margin-top:3px;color:#1d5948}.dashboard-idiom-copy .idiom-hanja{font-size:clamp(30px,3vw,42px);color:#1d5948}.dashboard-idiom-copy .idiom-title{display:inline-block;margin:3px 12px 3px 0;padding:3px 14px;border-radius:999px;background:#1d5948;color:#fff;font-size:18px}.dashboard-idiom-copy .idiom-meaning{display:inline;color:#33443d;font-size:15px}.dashboard-idiom-copy .idiom-date{margin-top:4px;color:#75847c}@media(max-width:800px){.dashboard-idiom{width:100%;grid-template-columns:1fr;gap:6px;padding:12px}.dashboard-idiom-copy .idiom-meaning{display:block}}
+.module-drop{border:2px dashed #9ccab1;border-radius:12px;background:#f4fbf6;color:#315d4b;padding:22px;text-align:center;cursor:pointer;line-height:1.7}.module-drop.dragging{border-color:#17664d;background:#e1f4e9}.module-drop:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
 /* 메인 통합검색 + 파일 끌어놓기 */
 .search-hero{background:white;border-radius:14px;padding:20px;box-shadow:0 1px 4px #0001;margin-bottom:20px;border:2px dashed transparent;transition:border-color .15s,background .15s}
 .search-hero.dragging{border-color:#2563eb;background:#eff6ff}
@@ -303,6 +304,7 @@ function buildPages(){
       <div class="actions"><button class="btn primary" id="save-${key}" onclick="saveRecord('${key}')">${m.unit} 등록</button><button class="btn" id="cancel-${key}" onclick="resetForm('${key}')" hidden>취소</button><span class="muted" id="hint-${key}"></span></div>
     </div>
     <div class="panel"><div class="toolbar"><input type="search" id="filter-${key}" placeholder="${m.title} 안에서 검색" oninput="renderModule('${key}')"><span class="grow"></span><span class="muted" id="count-${key}"></span><button class="btn" onclick="exportCsv('${key}')">⬇ 엑셀(CSV) 내보내기</button></div><div class="tablewrap" id="table-${key}"></div></div>
+    <div class="panel"><h3>📥 ${m.title} 파일 등록</h3><div class="module-drop" data-upload-category="${m.cat}" role="button" tabindex="0"><b>파일을 여기에 끌어놓으세요</b><br><span class="muted">또는 눌러서 파일 선택 · 여러 파일 가능 · 파일당 최대 100MB</span></div><input class="module-file-pick" data-upload-category="${m.cat}" type="file" multiple hidden></div>
     <div class="panel"><h3>📁 ${m.title} 관련 문서</h3><div class="tablewrap" id="files-${key}"></div></div>`;
     docs.before(s);
   }
@@ -471,6 +473,7 @@ function goPage(id, options={}){
   }
   window.scrollTo(0,0);
 }
+window.addEventListener('message',event=>{if(event.origin!==location.origin||!event.data||event.data.type!=='hyotong-category-files')return;const cat=String(event.data.category||'');if(!['통장관리','결제보고'].includes(cat)||!canSeeDocCategory(cat))return;handleFiles(event.data.files||[],cat);});
 window.addEventListener('popstate',event=>{
   if(event.state&&event.state.hyotongPage){
     goPage(event.state.hyotongPage,{fromHistory:true});
@@ -2488,9 +2491,9 @@ function renderDashboard(){
 }
 
 /* ================= 파일 자동분류 ================= */
-const CATS=['사업관리','부동산자산','재무자금','세무회계','인사','영업분양','업무보고','기타문서','보안문서'];
-const CAT_LABEL={'사업관리':'사업관리','부동산자산':'부동산 자산','재무자금':'재무·자금','세무회계':'세무·회계','인사':'인사','영업분양':'영업·분양','업무보고':'업무보고','기타문서':'기타 문서','보안문서':'🔒 보안문서'};
-const CAT_PAGE={'사업관리':'projects','부동산자산':'properties','재무자금':'finance','세무회계':'tax','인사':'hr','영업분양':'sales','업무보고':'docs','기타문서':'docs','보안문서':'docs'};
+const CATS=['사업관리','부동산자산','재무자금','통장관리','결제보고','세무회계','인사','영업분양','업무보고','기타문서','보안문서'];
+const CAT_LABEL={'사업관리':'사업관리','부동산자산':'부동산 자산','재무자금':'재무·자금','통장관리':'통장관리','결제보고':'결제보고','세무회계':'세무·회계','인사':'인사','영업분양':'영업·분양','업무보고':'업무보고','기타문서':'기타 문서','보안문서':'🔒 보안문서'};
+const CAT_PAGE={'사업관리':'projects','부동산자산':'properties','재무자금':'finance','통장관리':'bank','결제보고':'payments','세무회계':'tax','인사':'hr','영업분양':'sales','업무보고':'docs','기타문서':'docs','보안문서':'docs'};
 const RULES={
  '세무회계':['세금','부가세','부가가치세','원천세','원천징수','법인세','소득세','세금계산서','계산서','홈택스','위택스','신고서','납부서','고지서','재무제표','결산','회계','이카운트','지방세','취득세','재산세','종부세','종합부동산세','양도세','양도소득','세무','장부','손익계산서','재무상태표','대차대조표','감가상각','증빙','영수증','세무사'],
  '재무자금':['통장','계좌','잔액','입출금','거래내역','대출','은행','이자','자금','예금','적금','송금','이체','법인카드','카드','어음','상환','여신','차입','입금','출금','현금','자금일보','자금계획','원리금','농협','국민은행','신한','우리은행','하나은행','기업은행','새마을금고'],
@@ -2584,30 +2587,31 @@ function collectDropped(dt){
   })();
 }
 let lastSorted=[];
-async function handleFiles(list){
+async function handleFiles(list,targetCat=null){
   const items=[...list].map(x=>x instanceof File?{file:x,rel:x.webkitRelativePath||x.name}:x).filter(x=>!SKIP_FILE.test(x.file.name));
-  goPage('dashboard');
-  if(!items.length){$('sortResult').innerHTML='<p class="muted">올릴 파일이 없습니다 (빈 폴더).</p>';return;}
-  if(items.length>300&&!confirm(`파일 ${items.length}개를 올립니다. 시간이 걸릴 수 있습니다. 계속할까요?`)){$('sortResult').innerHTML='';return;}
+  if(!targetCat) goPage('dashboard');
+  if(!items.length){if($('sortResult'))$('sortResult').innerHTML='<p class="muted">올릴 파일이 없습니다 (빈 폴더).</p>';return;}
+  if(items.length>300&&!confirm(`파일 ${items.length}개를 올립니다. 시간이 걸릴 수 있습니다. 계속할까요?`))return;
   lastSorted=[];
   for(const [i,{file:f,rel}] of items.entries()){
     const folder=rel.includes('/')?rel.slice(0,rel.lastIndexOf('/')):'';
-    $('sortResult').innerHTML=`<p>⏳ 분석·정리 중… (${i+1}/${items.length}) ${esc(rel)}</p>`;
+    if($('sortResult'))$('sortResult').innerHTML=`<p>⏳ ${targetCat?CAT_LABEL[targetCat]+' 저장':'분석·정리'} 중… (${i+1}/${items.length}) ${esc(rel)}</p>`;
     if(f.size>100*1024*1024){lastSorted.push({name:rel,error:'파일이 너무 큽니다 (최대 100MB)'});continue;}
     const text=(await extractText(f)).replace(/\s+/g,' ').trim();
-    const c=classify(rel,text); // 폴더 이름(예: "세무자료/2026")도 분류 단서로 사용
+    const c=targetCat?{cat:targetCat,hits:['현재 메뉴에 직접 등록']}:classify(rel,text);
     try{
       const r=await api(`/api/upload?name=${encodeURIComponent(f.name)}&category=${encodeURIComponent(c.cat)}`,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f});
       const j=await r.json(); if(!r.ok||!j.ok) throw new Error(j.error||'업로드 실패');
-      const meta={id:uid(),name:f.name,folder,path:j.path,category:c.cat,size:f.size,date:new Date().toISOString(),reason:c.hits.slice(0,6),text:text.slice(0,4000),auto:true};
+      const meta={id:uid(),name:f.name,folder,path:j.path,category:c.cat,size:f.size,date:new Date().toISOString(),reason:c.hits.slice(0,6),text:text.slice(0,4000),auto:!targetCat};
       db.files.push(meta); lastSorted.push(meta);
     }catch(e){lastSorted.push({name:rel,error:e.message||'업로드 실패 — 서버 연결을 확인하세요'});}
-    if((i+1)%25===0) await save(); // 많은 파일을 올릴 때 중간중간 저장
+    if((i+1)%25===0) await save();
   }
   await save();
+  if(targetCat){setStatus(`${CAT_LABEL[targetCat]}에 ${lastSorted.filter(x=>!x.error).length}개 파일 저장 완료`);renderFiles();}
 }
 let currentUserInfo={role:'staff',permissions:[]};
-const canSeeDocCategory=cat=>currentUserInfo.role==='admin'||(Array.isArray(currentUserInfo.permissions)&&currentUserInfo.permissions.includes(({사업관리:'projects',부동산자산:'assets',재무자금:'finance',세무회계:'tax',인사:'employees',영업분양:'sales',업무보고:'workReports',기타문서:'docs',보안문서:'secureDocs'})[cat]||'docs'));
+const canSeeDocCategory=cat=>currentUserInfo.role==='admin'||(Array.isArray(currentUserInfo.permissions)&&currentUserInfo.permissions.includes(({사업관리:'projects',부동산자산:'assets',재무자금:'finance',통장관리:'bank',결제보고:'payments',세무회계:'tax',인사:'employees', 영업분양:'sales',업무보고:'workReports',기타문서:'docs',보안문서:'secureDocs'})[cat]||'docs'));
 const SECURE_DOCUMENT_FOLDERS=['용역계약서','금전소비대차','임대차계약서','개인정보문서','회사1급보안문서'];
 let selectedSecureFolder='';
 const fileUrl=(m,dl)=>'/api/file?path='+encodeURIComponent(m.path)+(dl?'&dl=1':'');
@@ -2801,9 +2805,10 @@ const dragOff=()=>{dragDepth=0;$('dropOverlay').classList.remove('show');$('sear
 window.addEventListener('dragenter',e=>{if(!hasFiles(e))return;e.preventDefault();dragDepth++;$('dropOverlay').classList.add('show');$('searchHero').classList.add('dragging')});
 window.addEventListener('dragover',e=>{if(hasFiles(e))e.preventDefault()});
 window.addEventListener('dragleave',e=>{if(hasFiles(e)&&--dragDepth<=0)dragOff()});
-window.addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();dragOff();goPage('dashboard');collectDropped(e.dataTransfer).then(handleFiles)});
+window.addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();dragOff();const active=document.querySelector('.page.active')?.id||'dashboard';const pageToCat={projects:'사업관리',properties:'부동산자산',finance:'재무자금',hr:'인사',sales:'영업분양',tax:'세무회계',reports:'업무보고'};let cat=pageToCat[active]||null;if(active==='docs'){const selected=$('docFilter')?.value;cat=selected&&canSeeDocCategory(selected)?selected:null;}collectDropped(e.dataTransfer).then(items=>handleFiles(items,cat));});
 
 buildPages();
+document.querySelectorAll('.module-drop').forEach(zone=>{const cat=zone.dataset.uploadCategory;const picker=document.querySelector('.module-file-pick[data-upload-category="'+cat+'"]');zone.addEventListener('click',()=>picker?.click());zone.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();picker?.click();}});zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('dragging');});zone.addEventListener('dragleave',()=>zone.classList.remove('dragging'));zone.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();zone.classList.remove('dragging');collectDropped(e.dataTransfer).then(items=>handleFiles(items,cat));});picker?.addEventListener('change',e=>{handleFiles(e.target.files,cat);e.target.value='';});});
 CATS.forEach(c=>$('docFilter').add(new Option(CAT_LABEL[c],c)));
 $('docFilter').onchange=renderFiles; $('docSearch').oninput=renderFiles;
 $('docDrop').onclick=()=>filePick.click();
