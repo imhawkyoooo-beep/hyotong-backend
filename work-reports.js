@@ -241,7 +241,7 @@ function create({ dataRoot, ctx }) {
       if (!r || !canView(s, r)) return json(res, 404, { ok: false, error: '보고서를 찾을 수 없거나 볼 권한이 없습니다.' });
       const action = m[2] || '';
       const canManageOwnPending = r.author === s.username && r.status !== 'approved';
-      if (isPost && !(isAdmin(s) || (ctx.hasWorkReportsManageAccess && ctx.hasWorkReportsManageAccess(s)) || (['update', 'attach'].includes(action) && canManageOwnPending))) return json(res, 403, { ok: false, error: '본인이 작성한 미승인 업무보고만 수정하거나 첨부할 수 있습니다.' });
+      if (isPost && !(isAdmin(s) || (ctx.hasWorkReportsManageAccess && ctx.hasWorkReportsManageAccess(s)) || (['update', 'attach', 'delete'].includes(action) && canManageOwnPending))) return json(res, 403, { ok: false, error: '본인이 작성한 미승인 업무보고만 수정·삭제하거나 첨부할 수 있습니다.' });
       if (!action && req.method === 'GET') return json(res, 200, { ok: true, report: summary(r), links: links(s, r), canEdit: canEdit(s, r), canDownload: isAdmin(s), canReview: isAdmin(s) });
       if (action === 'file' && req.method === 'GET') {
         if (!isAdmin(s)) return json(res, 403, { ok: false, error: '첨부파일 다운로드는 대표자만 가능합니다.' });
@@ -304,7 +304,8 @@ function create({ dataRoot, ctx }) {
         return json(res, 200, { ok: true, report: summary(r) });
       }
       if (action === 'delete') {
-        if (!isAdmin(s) && (!(ctx.hasWorkReportsManageAccess && ctx.hasWorkReportsManageAccess(s)) || r.status === 'approved')) return json(res, 403, { ok: false, error: '승인된 보고서는 삭제할 수 없으며, 업무보고 관리 권한이 필요합니다.' });
+        if (r.status === 'approved' && !isAdmin(s)) return json(res, 403, { ok: false, error: '승인된 보고서는 삭제할 수 없습니다.' });
+        if (!isAdmin(s) && !(ctx.hasWorkReportsManageAccess && ctx.hasWorkReportsManageAccess(s)) && !canManageOwnPending) return json(res, 403, { ok: false, error: '본인이 작성한 미승인 보고서 또는 업무보고 관리 권한이 있는 보고서만 삭제할 수 있습니다.' });
         r.deleted = true; r.deletedAt = now; r.deletedBy = s.username; r.history.push({ at: now, by: s.username, action: 'delete' });
         persist(); ctx.addAudit(s.username, 'report-delete', r.id, '삭제 표시(기록 보존)');
         return json(res, 200, { ok: true });
