@@ -430,7 +430,7 @@ async function viewReport(id){
  }catch(e){$('wrMsg').textContent='업무보고를 열지 못했습니다: '+e.message;}
 }
 const WR_EDIT_FIELDS={
- site:[['date','보고일','date'],['siteName','현장명','text'],['assignee','담당자','text'],['content','업무 내용','textarea'],['consult','협의 내용','textarea'],['issues','문제·이슈','textarea'],['progress','진행률(%)','number'],['nextPlan','다음 계획','textarea']],
+ site:[['date','보고일','date'],['siteName','현장명','text'],['assignee','담당자','text'],['content','업무 내용','textarea'],['consult','협의 내용','textarea'],['consultCount','협의 건수','number'],['contractCount','계약 건수','number'],['issues','문제·이슈','textarea'],['progress','진행률(%)','number'],['nextPlan','다음 계획','textarea']],
  staff:[['date','보고일','date'],['staffName','직원 이름','text'],['dept','부서','text'],['duty','담당 업무','textarea'],['sites','관련 현장(쉼표로 구분)','list'],['projects','관련 사업(쉼표로 구분)','list'],['results','담당 업무 및 결과','textarea'],['inProgress','진행 중 업무','textarea'],['issues','문제·이슈','textarea'],['plan','향후 계획','textarea'],['content','추가 내용','textarea'],['progress','진행률(%)','number']],
  weekly:[['weekStart','주간 시작일','date'],['target','목표 수치','number'],['actual','실적 수치','number'],['goalText','주간 목표','textarea'],['resultText','주간 결과','textarea'],['siteStatus','현장 상황','textarea'],['nextPlan','다음 계획','textarea']]
 };
