@@ -124,6 +124,7 @@ body.gated header,body.gated main{display:none}body.gated #gate{display:block}
   <span id="hdrInfo"></span>
 </header>
 <main>
+<div id="hsCategoryDrop" style="margin:12px 0;border:2px dashed #9ccab1;border-radius:12px;background:#f4fbf6;color:#315d4b;padding:18px;text-align:center;cursor:pointer"><b>파일을 여기에 끌어놓으세요</b><br><small>또는 눌러서 파일 선택 · 여러 파일 가능 · 파일당 최대 100MB</small></div><input id="hsCategoryPick" type="file" multiple hidden>
 <div class="bar" id="roBar">서버의 통장관리 자료 파일을 읽지 못해 <b>저장이 잠시 막혀 있습니다</b>. 대표자에게 알려 주세요. (기존 자료를 지키기 위한 안전장치입니다)</div>
 
 <!-- 대시보드 -->
@@ -279,7 +280,10 @@ body.gated header,body.gated main{display:none}body.gated #gate{display:block}
 <div id="tip"></div>
 <div class="toast" id="toast"></div>
 
-<script src="/vendor/xlsx.full.min.js"></script>
+<script src="/vendor/xlsx.full.min.js">
+// 효통 통합 파일 등록: 통장관리/결제보고 화면에서 올린 파일을 부모 ERP에 전달해 해당 카테고리에 저장
+(()=>{const z=document.getElementById('hsCategoryDrop'),p=document.getElementById('hsCategoryPick');if(!z||!p)return;const send=files=>{if(files&&files.length)parent.postMessage({type:'hyotong-category-files',category:'통장관리',files:Array.from(files)},location.origin);};z.addEventListener('click',()=>p.click());z.addEventListener('dragover',e=>{e.preventDefault();z.style.background='#e1f4e9';});z.addEventListener('dragleave',()=>z.style.background='#f4fbf6');z.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();z.style.background='#f4fbf6';send(e.dataTransfer.files);});p.addEventListener('change',()=>{send(p.files);p.value='';});})();
+</script>
 <script>
 "use strict";
 // ---------- 서버 통신 ----------
