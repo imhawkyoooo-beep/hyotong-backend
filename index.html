@@ -415,7 +415,47 @@ async function loadReports(){
   $('wrPrev').disabled=wrPage===0;$('wrNext').disabled=wrPage>=pages-1;
  }catch(e){$('wrList').textContent=e.message;}
 }
-async function viewReport(id){try{const d=await wrApi('/api/reports/'+encodeURIComponent(id));const r=d.report;$('wrDetail').hidden=false;$('wrDetail').innerHTML='<h3>'+esc(r.title)+'</h3><p>'+esc(r.typeLabel)+' · '+esc(r.authorName||r.author)+' · '+esc(r.statusLabel)+'</p><pre style="white-space:pre-wrap;font-family:inherit">'+esc([r.content,r.results,r.resultText,r.issues,r.inProgress,r.nextPlan].filter(Boolean).join('\n\n'))+'</pre>'+(d.canDownload?(r.attachments||[]).map(a=>'<p><a href="/api/reports/'+encodeURIComponent(id)+'/file?att='+encodeURIComponent(a.id)+'" target="_blank">'+esc(a.name)+'</a></p>').join(''):(r.attachments||[]).map(a=>'<p>'+esc(a.name)+' · 대표자만 다운로드 가능</p>').join(''))+(d.canReview?'<div class="actions"><button class="btn primary" onclick="reviewReport(\''+id+'\',\'approve\')">승인</button><button class="btn" onclick="reviewReport(\''+id+'\',\'revision\')">보완요청</button><button class="btn" onclick="reviewReport(\''+id+'\',\'reject\')">반려</button></div>':'')+'<button type="button" class="btn" onclick="$(\'wrDetail\').hidden=true">닫기</button>';$('wrDetail').scrollIntoView({behavior:'smooth',block:'start'});}catch(e){$('wrMsg').textContent='업무보고를 열지 못했습니다: '+e.message;}}
+async function viewReport(id){
+ try{
+  const d=await wrApi('/api/reports/'+encodeURIComponent(id)),r=d.report;
+  $('wrDetail').hidden=false;
+  const attachments=(r.attachments||[]).map(a=>d.canDownload?'<p><a href="/api/reports/'+encodeURIComponent(id)+'/file?att='+encodeURIComponent(a.id)+'" target="_blank">'+esc(a.name)+'</a></p>':'<p>'+esc(a.name)+' · 대표자만 다운로드 가능</p>').join('');
+  const actions=(d.canEdit?'<button type="button" class="btn primary" id="wrEditButton">수정</button><button type="button" class="btn danger" id="wrDeleteButton">삭제</button>':'')+
+   (d.canReview?'<div class="actions"><button class="btn primary" id="wrApproveButton">승인</button><button class="btn" id="wrRevisionButton">보완요청</button><button class="btn" id="wrRejectButton">반려</button></div>':'');
+  $('wrDetail').innerHTML='<h3>'+esc(r.title)+'</h3><p>'+esc(r.typeLabel)+' · '+esc(r.authorName||r.author)+' · '+esc(r.statusLabel)+'</p><pre style="white-space:pre-wrap;font-family:inherit">'+esc([r.content,r.results,r.resultText,r.issues,r.inProgress,r.nextPlan].filter(Boolean).join('\n\n'))+'</pre>'+attachments+'<div class="actions">'+actions+'<button type="button" class="btn" id="wrCloseDetail">닫기</button></div>';
+  if(d.canEdit){$('wrEditButton').addEventListener('click',()=>editReport(id,r));$('wrDeleteButton').addEventListener('click',()=>deleteReport(id));}
+  if(d.canReview){$('wrApproveButton').addEventListener('click',()=>reviewReport(id,'approve'));$('wrRevisionButton').addEventListener('click',()=>reviewReport(id,'revision'));$('wrRejectButton').addEventListener('click',()=>reviewReport(id,'reject'));}
+  $('wrCloseDetail').addEventListener('click',()=>$('wrDetail').hidden=true);
+  $('wrDetail').scrollIntoView({behavior:'smooth',block:'start'});
+ }catch(e){$('wrMsg').textContent='업무보고를 열지 못했습니다: '+e.message;}
+}
+const WR_EDIT_FIELDS={
+ site:[['date','보고일','date'],['siteName','현장명','text'],['assignee','담당자','text'],['content','업무 내용','textarea'],['consult','협의 내용','textarea'],['issues','문제·이슈','textarea'],['progress','진행률(%)','number'],['nextPlan','다음 계획','textarea']],
+ staff:[['date','보고일','date'],['staffName','직원 이름','text'],['dept','부서','text'],['duty','담당 업무','textarea'],['sites','관련 현장(쉼표로 구분)','list'],['projects','관련 사업(쉼표로 구분)','list'],['results','담당 업무 및 결과','textarea'],['inProgress','진행 중 업무','textarea'],['issues','문제·이슈','textarea'],['plan','향후 계획','textarea'],['content','추가 내용','textarea'],['progress','진행률(%)','number']],
+ weekly:[['weekStart','주간 시작일','date'],['target','목표 수치','number'],['actual','실적 수치','number'],['goalText','주간 목표','textarea'],['resultText','주간 결과','textarea'],['siteStatus','현장 상황','textarea'],['nextPlan','다음 계획','textarea']]
+};
+function editReport(id,r){
+ const fields=WR_EDIT_FIELDS[r.type]||[];
+ const inputs=fields.map(([key,label,type])=>{
+  const value=Array.isArray(r[key])?r[key].join(', '):(r[key]??'');
+  const common=' data-report-field="'+key+'" '+(type==='date'||type==='number'?'type="'+type+'"':'');
+  return '<label style="display:block;margin:10px 0">'+esc(label)+(type==='textarea'?'<textarea'+common+' rows="3" style="display:block;width:100%">'+esc(value)+'</textarea>':'<input'+common+' value="'+esc(value)+'" style="display:block;width:100%">')+'</label>';
+ }).join('');
+ $('wrDetail').innerHTML='<h3>업무보고 수정</h3><p>대표자 승인 전 보고서만 수정할 수 있습니다.</p><form id="wrEditForm">'+fields+'<div class="actions"><button type="submit" class="btn primary">수정 저장</button><button type="button" class="btn" id="wrEditCancel">취소</button></div></form>';
+ $('wrEditCancel').addEventListener('click',()=>viewReport(id));
+ $('wrEditForm').addEventListener('submit',async e=>{
+  e.preventDefault();const button=e.currentTarget.querySelector('button[type="submit"]');button.disabled=true;
+  const body={};e.currentTarget.querySelectorAll('[data-report-field]').forEach(el=>{const key=el.dataset.reportField;body[key]=key==='sites'||key==='projects'?el.value.split(',').map(x=>x.trim()).filter(Boolean):el.value;});
+  try{await wrApi('/api/reports/'+encodeURIComponent(id)+'/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});await loadReports();await viewReport(id);}
+  catch(err){alert('수정하지 못했습니다: '+err.message);button.disabled=false;}
+ });
+ $('wrDetail').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function deleteReport(id){
+ if(!confirm('이 업무보고를 삭제할까요? 대표자 승인 전 본인이 작성한 보고서만 삭제할 수 있습니다.'))return;
+ try{await wrApi('/api/reports/'+encodeURIComponent(id)+'/delete',{method:'POST'});$('wrDetail').hidden=true;$('wrMsg').textContent='업무보고가 삭제되었습니다.';await loadReports();}
+ catch(e){alert('삭제하지 못했습니다: '+e.message);}
+}
 $('wrList').addEventListener('click',e=>{const b=e.target.closest('[data-report-id]');if(b)viewReport(b.dataset.reportId);});
 async function reviewReport(id,action){let comment='';if(action!=='approve'){comment=prompt('사유를 입력하세요.');if(!comment)return;}try{await wrApi('/api/reports/'+id+'/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,comment})});await loadReports();await viewReport(id);}catch(e){alert(e.message);}}
 function goPage(id, options={}){
