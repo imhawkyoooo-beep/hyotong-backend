@@ -44,7 +44,7 @@ function cleanItem(o, base) {
     src, date, time: /^\d{2}:\d{2}$/.test(time) ? time : '',
     emp: s(o.emp, 40), merchant: s(o.merchant, 100) || '(사용처 없음)', cat: s(o.cat, 30), amount,
     pay: src === 'card' ? '법인카드' : (PAYS.includes(o.pay) ? o.pay : '법인카드'),
-    payee: s(o.payee, 120), people: Math.min(999, Math.max(0, int(o.people))), memo: s(o.memo, 300),
+    payee: s(o.payee, 120), incomeId: s(o.incomeId, 40), people: Math.min(999, Math.max(0, int(o.people))), memo: s(o.memo, 300),
     receipt: src === 'card' ? true : !!o.receipt,
   };
 }
@@ -152,7 +152,7 @@ function create({ dataRoot, ctx }) {
     const reviewer = isReviewer(session);
 
     if (p === '/me' && req.method === 'GET') {
-      return ctx.sendJson(res, 200, { ok: true, username: session.username, reviewer, canBank: reviewer && ctx.hasBankAccess(session), items: items.filter((r) => r.src === 'report' && r.by === session.username).map(mine), readOnly });
+      return ctx.sendJson(res, 200, { ok: true, username: session.username, role: session.role, isAdmin: session.role === 'admin', reviewer, canBank: reviewer && ctx.hasBankAccess(session), items: items.filter((r) => r.src === 'report' && r.by === session.username).map(mine), readOnly });
     }
     if (p === '/att' && req.method === 'POST') return uploadAtt(req, res, url, session);
     if (p === '/att' && req.method === 'GET') return downloadAtt(res, url, session);
@@ -184,6 +184,13 @@ function create({ dataRoot, ctx }) {
     // ---------- 이하 검토자 전용 ----------
     if (!reviewer) return deny(res);
 
+    if (p === '/cashflow' && req.method === 'GET') {
+      if (session.role !== 'admin') return deny(res, '수입·순수익 자료는 대표자만 볼 수 있습니다.');
+      const source = typeof ctx.getCashflow === 'function' ? ctx.getCashflow() : [];
+      const income = (Array.isArray(source) ? source : []).filter(x => x && x.direction === '유입' && x.status === '완료' && x.id)
+        .map(x => ({ id: s(x.id, 40), date: s(x.date, 10), project: s(x.project, 100), account: s(x.account, 100), category: s(x.category, 60), item: s(x.item, 120), counterparty: s(x.counterparty, 120), amount: Math.max(0, int(x.amount)) }));
+      return ctx.sendJson(res, 200, { ok: true, items: income });
+    }
     if (p === '/all' && req.method === 'GET') return ctx.sendJson(res, 200, { ok: true, items, marks, cfg, readOnly });
     if (p === '/log' && req.method === 'GET') return ctx.sendJson(res, 200, { ok: true, logs: logs.slice(0, 2000) });
 
@@ -192,7 +199,14 @@ function create({ dataRoot, ctx }) {
       const old = d.id ? find(String(d.id)) : null;
       const now = new Date().toISOString();
       const base = old ? { id: old.id, by: old.by, att: old.att || [], reply: old.reply || '', createdAt: old.createdAt } : { id: newId(), by: session.username, att: [], reply: '', createdAt: now };
-      const r = cleanItem({ ...(old || {}), ...d, src: d.src || (old && old.src) }, { ...base, status: STATUSES.includes(d.status) ? d.status : (old ? old.status : '미확인'), note: s(d.note ?? (old && old.note), 300), updatedAt: now });
+      const incomeId = session.role === 'admin' ? s(d.incomeId, 40) : s(old && old.incomeId, 40);
+      if (incomeId) {
+        const source = typeof ctx.getCashflow === 'function' ? ctx.getCashflow() : [];
+        const income = (Array.isArray(source) ? source : []).find(x => x && String(x.id) === incomeId && x.direction === '유입' && x.status === '완료');
+        if (!income) return ctx.sendJson(res, 400, { ok: false, error: '연결할 수입 거래가 없거나 완료 상태가 아닙니다.' });
+        if (!/수수료/.test(String(d.cat ?? (old && old.cat) ?? ''))) return ctx.sendJson(res, 400, { ok: false, error: '수입 연결은 분류에 수수료가 포함된 지출에만 가능합니다.' });
+      }
+      const r = cleanItem({ ...(old || {}), ...d, incomeId, src: d.src || (old && old.src) }, { ...base, status: STATUSES.includes(d.status) ? d.status : (old ? old.status : '미확인'), note: s(d.note ?? (old && old.note), 300), updatedAt: now });
       if (!r) return ctx.sendJson(res, 400, { ok: false, error: '날짜와 금액을 확인해 주세요.' });
       let act = '추가';
       if (old) { act = old.status !== r.status ? '상태 변경' : '수정'; Object.assign(old, r); } else items.push(r);
