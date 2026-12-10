@@ -102,6 +102,7 @@ td select{font-size:13px;padding:3px 4px;max-width:14em}
   <h3 class="title" id="title"></h3>
   <div class="sub" id="subt"></div>
   <div class="kpis" id="kpis"></div>
+  <div class="card" id="commissionCard" hidden><h2>수입 연계 수수료 · 순수익 계산 <span class="sub">완료된 수입 거래에 연결한 수수료를 자동 차감합니다</span></h2><div id="commissionSummary"></div></div>
   <div class="grid2">
     <div class="card"><h2>직원별 사용액 <span class="sub">이름을 누르면 아래 표가 걸러집니다</span></h2><div id="emps"></div>
       <div class="legend"><span><i style="background:var(--sl)"></i>정상</span><span><i style="background:var(--amb)"></i>확인 필요</span><span><i style="background:var(--red)"></i>고위험</span></div></div>
@@ -188,7 +189,7 @@ td select{font-size:13px;padding:3px 4px;max-width:14em}
         <label>날짜<input id="eDate" type="date" required></label>
         <label>시간<input id="eTime" type="time"></label>
         <label class="w">사용처 (가맹점·거래처 이름)<input id="eMer" required maxlength="100"></label>
-        <label>분류<select id="eCat"><option>식대</option><option>교통비</option><option>접대비</option><option>회의비</option><option>소모품</option><option>유류비</option><option>숙박비</option><option>인쇄비</option><option>자재비</option><option>외주비</option><option>운송비</option><option>기타</option></select></label>
+        <label>분류<select id="eCat"><option>식대</option><option>교통비</option><option>접대비</option><option>회의비</option><option>소모품</option><option>유류비</option><option>숙박비</option><option>인쇄비</option><option>자재비</option><option>외주비</option><option>운송비</option><option>분양대행 수수료</option><option>매매·중개 수수료</option><option>영업 수수료</option><option>기타 수수료</option><option>기타</option></select></label>
         <label>금액 (원)<input id="eAmt" type="number" inputmode="numeric" min="1" required></label>
         <label>결제수단<select id="ePay"><option>법인카드</option><option>계좌이체</option><option>개인카드</option><option>현금</option><option>기타</option></select></label>
         <label>인원 (식대·접대)<input id="ePpl" type="number" min="0" inputmode="numeric"></label>
@@ -219,6 +220,7 @@ td select{font-size:13px;padding:3px 4px;max-width:14em}
     <label>결제수단<select id="fPay"><option>법인카드</option><option>계좌이체</option><option>개인카드</option><option>현금</option><option>기타</option></select></label>
     <label>구분<select id="fSrc"><option value="report">직원 보고</option><option value="card">카드 내역</option></select></label>
     <label class="w">받는 곳 (계좌이체)<input id="fPayee"></label>
+    <label class="w" id="fIncomeWrap" hidden>연결할 수입 거래 (대표자 전용)<select id="fIncome"><option value="">연결하지 않음</option></select><span class="hint">완료된 캐시플로우 수입만 선택할 수 있습니다. 연결된 수수료는 해당 수입에서 차감해 표시합니다.</span></label>
     <label class="ck w"><input id="fRc" type="checkbox"> 영수증 있음</label>
     <label class="w">메모·목적<input id="fMemo"></label>
     <label class="w">관리자 메모<input id="fNote" placeholder="소명 내용, 확인 결과 (소명요청·반려일 때 직원에게 보입니다)"></label>
@@ -261,7 +263,7 @@ async function uploadAtt(id,files){let ok=0;const bad=[];for(const f of files){t
 const attLinks=(r)=>(r.att||[]).map((a,i)=>`<a href="/api/payments/att?id=${encodeURIComponent(r.id)}&aid=${encodeURIComponent(a.id)}" target="_blank" rel="noopener">📎 ${esc(a.name||'증빙 '+(i+1))}</a>`).join('');
 
 // ---------- 상태 ----------
-let ME=null,rows=[],marks={},cfg={lim:500000,meal:30000,night:22,kw:''},logs=[];
+let ME=null,rows=[],marks={},cfg={lim:500000,meal:30000,night:22,kw:''},logs=[],cashflowRows=[];
 let BANK=null,bankRows=[],RB={B:[],missing:[],none:[],brks:[]};
 let F={risk:'all',st:'all',emp:'',q:'',flag:'',pay:'',mon:''},limitN=150;
 const TRANSFER='계좌간이체';
@@ -301,7 +303,23 @@ const visible=()=>rows.filter(r=>r.src!=='card'||r._lv!=='ok');
 function filtered(){const q=F.q.trim().toLowerCase();
   return visible().filter(r=>(F.risk==='all'||(F.risk==='hi'?r._lv==='hi':r._lv!=='ok'))&&(F.st==='all'||r.status===F.st)&&(!F.pay||r.pay===F.pay&&r.src!=='card')&&(!F.emp||r.emp===F.emp)&&(!F.mon||r.date.slice(0,7)===F.mon)&&(!F.flag||r._flags.some(f=>f[0]===F.flag))&&(!q||[r.merchant,r.memo,r.cat,r.note,r.payee,r.reply].join(' ').toLowerCase().includes(q)))
    .sort((a,b)=>b._score-a._score||b.date.localeCompare(a.date));}
-function renderAll(){reconcile();analyze();renderReview();if(BANK)renderBank();}
+function renderAll(){reconcile();analyze();renderReview();renderCommissionSummary();if(BANK)renderBank();}
+function renderCommissionSummary(){
+  const card=$('#commissionCard'); if(!ME?.isAdmin){card.hidden=true;return;} card.hidden=false;
+  const fees=rows.filter(r=>r.src!=='card'&&/수수료/.test(r.cat||''));
+  const byId=new Map(cashflowRows.map(x=>[x.id,x]));
+  const linked=fees.filter(r=>r.incomeId&&byId.has(r.incomeId));
+  const unlinked=fees.filter(r=>!r.incomeId||!byId.has(r.incomeId));
+  const body=cashflowRows.map(x=>{
+    const related=linked.filter(r=>r.incomeId===x.id);
+    const confirmed=sumA(related.filter(r=>r.status==='확인완료'));
+    const pending=sumA(related.filter(r=>r.status==='미확인'||r.status==='소명요청'));
+    const net=+x.amount-confirmed;
+    return `<tr><td>${esc(x.date)}<br><span class="src">${esc(x.project)} · ${esc(x.category)}${x.item?' · '+esc(x.item):''}</span></td><td>${esc(x.counterparty||x.account||'-')}</td><td class="n">${won(x.amount)}</td><td class="n">${won(confirmed)}</td><td class="n">${won(pending)}</td><td class="n" style="font-weight:700;color:${net<0?'var(--red)':'var(--good)'}">${won(net)}</td></tr>`;
+  }).join('');
+  const unmatched=unlinked.length?`<div class="say" style="background:var(--ambbg);margin-top:10px"><b>수입 미연결 수수료 ${unlinked.length}건 · ${won(sumA(unlinked))}</b><br><span class="hint">대표자 수정에서 해당 수수료 지출을 열고 연결할 수입 거래를 지정하세요. 연결 전에는 특정 수입의 순액에 반영하지 않습니다.</span><br>${unlinked.slice(0,8).map(r=>`${esc(r.date)} · ${esc(r.merchant)} · ${won(r.amount)} · ${esc(r.cat)}`).join('<br>')}</div>`:'';
+  $('#commissionSummary').innerHTML=`<div class="hint" style="margin-bottom:8px">실제 수입은 캐시플로우에서 ‘유입·완료’인 거래만 사용합니다. 확인완료 수수료만 차감하고, 미확인·소명요청은 별도로 표시합니다. 이 값은 수입에서 연결 수수료만 차감한 금액이며 전체 회계상 순이익은 아닙니다.</div><div style="overflow-x:auto"><table><thead><tr><th>수입 거래</th><th>거래 상대</th><th class="n">수입</th><th class="n">확인완료 수수료</th><th class="n">검토 중 수수료</th><th class="n">수수료 차감 후</th></tr></thead><tbody>${body||'<tr><td colspan="6" class="hint">완료된 수입 거래가 없습니다. 캐시플로우에서 수입을 등록하고 완료 처리하세요.</td></tr>'}</tbody></table></div>${unmatched}`;
+}
 
 function renderReview(){
   const rep=rows.filter(r=>r.src!=='card'),vis=visible();
@@ -380,9 +398,12 @@ function openDlg(r){dlgRow=r;$('#dlgT').textContent=r?'결제 건 수정':'새 �
   const v=r||{date:TODAY,time:'',emp:'',cat:'',merchant:'',amount:'',people:'',pay:'법인카드',src:'report',payee:'',receipt:false,memo:'',note:''};
   $('#fDate').value=v.date;$('#fTime').value=v.time||'';$('#fEmp2').value=v.emp||'';$('#fCat').value=v.cat||'';$('#fMer').value=v.merchant||'';$('#fAmt').value=v.amount||'';$('#fPpl').value=v.people||'';
   $('#fPay').value=v.pay||'법인카드';$('#fSrc').value=v.src||'report';$('#fPayee').value=v.payee||'';$('#fRc').checked=!!v.receipt;$('#fMemo').value=v.memo||'';$('#fNote').value=v.note||'';
+  $('#fIncome').innerHTML='<option value="">연결하지 않음</option>'+cashflowRows.map(x=>`<option value="${esc(x.id)}">${esc(x.date)} · ${esc(x.project)} · ${esc(x.category)} · ${won(x.amount)}</option>`).join('');if(v.incomeId&&!cashflowRows.some(x=>x.id===v.incomeId))$('#fIncome').insertAdjacentHTML('beforeend',`<option value="${esc(v.incomeId)}">기존 연결 (원장 미존재 또는 미완료) · ${esc(v.incomeId)}</option>`);$('#fIncome').value=v.incomeId||'';refreshIncomeField();
   $('#fReplyW').hidden=!(r&&r.reply);$('#fReply').textContent=r&&r.reply||'';$('#fAttL').innerHTML=r?attLinks(r)||'<span class="hint">없음</span>':'';$('#fAtt').value='';$('#dlg').showModal();}
+function refreshIncomeField(){const show=!!ME?.isAdmin&&/수수료/.test($('#fCat').value||'');$('#fIncomeWrap').hidden=!show;}
+$('#fCat').addEventListener('input',refreshIncomeField);
 $('#frm').addEventListener('submit',async e=>{if(e.submitter&&e.submitter.value!=='ok')return;e.preventDefault();
-  const body={id:dlgRow&&dlgRow.id,date:$('#fDate').value,time:$('#fTime').value,emp:$('#fEmp2').value.trim(),cat:$('#fCat').value.trim(),merchant:$('#fMer').value.trim(),amount:$('#fAmt').value,people:$('#fPpl').value,pay:$('#fPay').value,src:$('#fSrc').value,payee:$('#fPayee').value.trim(),receipt:$('#fRc').checked,memo:$('#fMemo').value.trim(),note:$('#fNote').value.trim()};
+  const body={id:dlgRow&&dlgRow.id,date:$('#fDate').value,time:$('#fTime').value,emp:$('#fEmp2').value.trim(),cat:$('#fCat').value.trim(),merchant:$('#fMer').value.trim(),amount:$('#fAmt').value,people:$('#fPpl').value,pay:$('#fPay').value,src:$('#fSrc').value,payee:$('#fPayee').value.trim(),receipt:$('#fRc').checked,memo:$('#fMemo').value.trim(),note:$('#fNote').value.trim(),incomeId:ME?.isAdmin?$('#fIncome').value:''};
   if(!body.date||!+body.amount||!body.merchant){toast('날짜·사용처·금액을 적어 주세요');return;}
   $('#fOk').disabled=true;
   try{const d=await post('/api/payments/item',body);let r=rows.find(x=>x.id===d.item.id);if(r)Object.assign(r,d.item);else{r=d.item;rows.push(r);}
@@ -515,6 +536,7 @@ $('#eList').addEventListener('change',async e=>{if(!('more' in e.target.dataset)
 // ---------- 시작 ----------
 async function reloadAll(){ME=await api('/api/payments/me');
   if(ME.reviewer){const d=await api('/api/payments/all');rows=d.items;marks=d.marks;cfg=d.cfg;fillCfg();
+    if(ME.isAdmin){try{cashflowRows=(await api('/api/payments/cashflow')).items||[];}catch(e){cashflowRows=[];toast('수입 원장을 불러오지 못했습니다: '+e.message);}}
     if(BANK)pickBank();else renderAll();}
   renderMine();$('#hdrInfo').textContent=ME.reviewer?`검토 권한 · ${ME.username}`:ME.username;}
 (async()=>{
