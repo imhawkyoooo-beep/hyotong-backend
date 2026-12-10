@@ -203,7 +203,7 @@ function create({ dataRoot, ctx }) {
       if (incomeId) {
         const source = typeof ctx.getCashflow === 'function' ? ctx.getCashflow() : [];
         const income = (Array.isArray(source) ? source : []).find(x => x && String(x.id) === incomeId && x.direction === '유입' && x.status === '완료');
-        if (!income) return ctx.sendJson(res, 400, { ok: false, error: '연결할 수입 거래가 없거나 완료 상태가 아닙니다.' });
+        if (!income && !(old && old.incomeId === incomeId)) return ctx.sendJson(res, 400, { ok: false, error: '연결할 수입 거래가 없거나 완료 상태가 아닙니다. 기존 연결을 유지하거나 연결을 해제한 뒤 다시 선택하세요.' });
         if (!/수수료/.test(String(d.cat ?? (old && old.cat) ?? ''))) return ctx.sendJson(res, 400, { ok: false, error: '수입 연결은 분류에 수수료가 포함된 지출에만 가능합니다.' });
       }
       const r = cleanItem({ ...(old || {}), ...d, incomeId, src: d.src || (old && old.src) }, { ...base, status: STATUSES.includes(d.status) ? d.status : (old ? old.status : '미확인'), note: s(d.note ?? (old && old.note), 300), updatedAt: now });
