@@ -398,7 +398,7 @@ function openDlg(r){dlgRow=r;$('#dlgT').textContent=r?'결제 건 수정':'새 �
   const v=r||{date:TODAY,time:'',emp:'',cat:'',merchant:'',amount:'',people:'',pay:'법인카드',src:'report',payee:'',receipt:false,memo:'',note:''};
   $('#fDate').value=v.date;$('#fTime').value=v.time||'';$('#fEmp2').value=v.emp||'';$('#fCat').value=v.cat||'';$('#fMer').value=v.merchant||'';$('#fAmt').value=v.amount||'';$('#fPpl').value=v.people||'';
   $('#fPay').value=v.pay||'법인카드';$('#fSrc').value=v.src||'report';$('#fPayee').value=v.payee||'';$('#fRc').checked=!!v.receipt;$('#fMemo').value=v.memo||'';$('#fNote').value=v.note||'';
-  $('#fIncome').innerHTML='<option value="">연결하지 않음</option>'+cashflowRows.map(x=>`<option value="${esc(x.id)}">${esc(x.date)} · ${esc(x.project)} · ${esc(x.category)} · ${won(x.amount)}</option>`).join('');$('#fIncome').value=v.incomeId||'';refreshIncomeField();
+  $('#fIncome').innerHTML='<option value="">연결하지 않음</option>'+cashflowRows.map(x=>`<option value="${esc(x.id)}">${esc(x.date)} · ${esc(x.project)} · ${esc(x.category)} · ${won(x.amount)}</option>`).join('');if(v.incomeId&&!cashflowRows.some(x=>x.id===v.incomeId))$('#fIncome').insertAdjacentHTML('beforeend',`<option value="${esc(v.incomeId)}">기존 연결 (원장 미존재 또는 미완료) · ${esc(v.incomeId)}</option>`);$('#fIncome').value=v.incomeId||'';refreshIncomeField();
   $('#fReplyW').hidden=!(r&&r.reply);$('#fReply').textContent=r&&r.reply||'';$('#fAttL').innerHTML=r?attLinks(r)||'<span class="hint">없음</span>':'';$('#fAtt').value='';$('#dlg').showModal();}
 function refreshIncomeField(){const show=!!ME?.isAdmin&&/수수료/.test($('#fCat').value||'');$('#fIncomeWrap').hidden=!show;}
 $('#fCat').addEventListener('input',refreshIncomeField);
