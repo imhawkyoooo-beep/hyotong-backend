@@ -231,7 +231,7 @@ const news = require('./news').create({dataRoot:DATA_ROOT});
 // [통장관리] 대표 또는 'bank' 권한을 받은 직원만 사용
 const bank = require('./bank').create({dataRoot:DATA_ROOT, ctx:{getSessionInfo, sendJson, send, readBody, requireSameOrigin, addAudit, hasBankAccess:(session)=>session?.role==='admin'||permissionsFor(session).includes('bank')}});
 // [결제보고] 모든 직원은 자기 보고만, 대표 또는 'payments' 권한은 전체 검토
-const payments = require('./payments').create({dataRoot:DATA_ROOT, ctx:{getSessionInfo, sendJson, readBody, requireSameOrigin, hasPaymentsReview:(session)=>session?.role==='admin'||permissionsFor(session).includes('payments'), hasBankAccess:(session)=>session?.role==='admin'||permissionsFor(session).includes('bank')}});
+const payments = require('./payments').create({dataRoot:DATA_ROOT, ctx:{getSessionInfo, sendJson, readBody, requireSameOrigin, getCashflow:()=>{const d=readDb();return Array.isArray(d.cashflow)?d.cashflow:[];}, hasPaymentsReview:(session)=>session?.role==='admin'||permissionsFor(session).includes('payments'), hasBankAccess:(session)=>session?.role==='admin'||permissionsFor(session).includes('bank')}});
 const server=http.createServer((req,res)=>{
   const url=new URL(req.url,`http://${req.headers.host||'localhost'}`);
   if(url.pathname==='/api/signup' && req.method==='POST'){
