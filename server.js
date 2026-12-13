@@ -451,6 +451,14 @@ const server=http.createServer((req,res)=>{
   if(!currentSession){ if(req.method==='GET'||req.method==='HEAD') {res.writeHead(302,{Location:'/login.html','Cache-Control':'no-store'});return res.end();} return send(res,401,'로그인이 필요합니다.'); }
   if(url.pathname==='/admin.html' && currentSession.role!=='admin') return send(res,403,'관리자 권한이 필요합니다.');
   if(req.method!=='GET'&&req.method!=='HEAD') return send(res,405,'Method Not Allowed');
+  // 통장관리 화면은 효통 내부 iframe에서만 표시 허용 (외부 사이트 삽입은 차단)
+  if(url.pathname==='/bank.html' && (req.method==='GET'||req.method==='HEAD')) {
+    const bankFile=path.join(ROOT,'bank.html');
+    if(!fs.existsSync(bankFile) || !fs.statSync(bankFile).isFile()) return send(res,404,'Not Found');
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'SAMEORIGIN','Content-Security-Policy':"frame-ancestors 'self'",'Referrer-Policy':'no-referrer'});
+    if(req.method==='HEAD') return res.end();
+    return fs.createReadStream(bankFile).pipe(res);
+  }
   // [통장관리] 은행 엑셀 읽기용 라이브러리 (SheetJS, Apache-2.0). 로그인한 사용자에게만 제공
   if(url.pathname==='/vendor/xlsx.full.min.js') {
     res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'private, max-age=86400','X-Content-Type-Options':'nosniff'});
