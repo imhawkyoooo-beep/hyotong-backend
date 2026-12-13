@@ -33,7 +33,7 @@ function cleanAccount(a) {
   const id = okId(a.id) ? String(a.id) : newId();
   const name = s(a.name, 60);
   if (!name) return null;
-  return { id, kind: a.kind === 'personal' ? 'personal' : 'company', company: s(a.company, 60), bank: s(a.bank, 40) || '은행', name, num: s(a.num, 40) };
+  return { id, kind: a.kind === 'personal' ? 'personal' : 'company', company: s(a.company, 60), bank: s(a.bank, 40) || '은행', name, num: s(a.num, 40), memo: s(a.memo, 1000), reminderDate: DATE_RE.test(s(a.reminderDate, 10)) ? s(a.reminderDate, 10) : '' };
 }
 function cleanCats(c) {
   const list = (v, def) => { const a = (Array.isArray(v) ? v : def).map((x) => s(x, 30)).filter(Boolean); return [...new Set(a)].slice(0, 60); };
@@ -153,7 +153,7 @@ function create({ dataRoot, ctx }) {
       try { fn(d || {}); } catch (e) { console.error('[통장관리]', e.message); ctx.sendJson(res, 500, { ok: false, error: e.message || '저장에 실패했습니다.' }); }
     });
   }
-  const view = (session) => ({ accounts: meta.accounts.map(a => isAdmin(session) ? a : { ...a, num: a.num ? '••••••' + a.num.replace(/\D/g, '').slice(-4) : '' }), cats: meta.cats, rules: meta.rules, recurring: meta.recurring, imports: meta.imports.slice(0, 300), updatedAt: meta.updatedAt });
+  const view = (session) => ({ accounts: meta.accounts.map(a => isAdmin(session) ? a : { ...a, num: a.num ? '••••••' + a.num.replace(/\D/g, '').slice(-4) : '', memo: '', reminderDate: '' }), cats: meta.cats, rules: meta.rules, recurring: meta.recurring, imports: meta.imports.slice(0, 300), updatedAt: meta.updatedAt });
 
   // ---------- 요청 처리 ----------
   function handle(req, res, url) {
@@ -174,7 +174,7 @@ function create({ dataRoot, ctx }) {
         for (const incoming of d.accounts) {
           const a = cleanAccount(incoming); if (!a) continue;
           const k = meta.accounts.findIndex((x) => x.id === a.id);
-          if (!isAdmin(session)) { if (k >= 0) a.num = meta.accounts[k].num; else a.num = ''; }
+          if (!isAdmin(session)) { if (k >= 0) { a.num = meta.accounts[k].num; a.memo = meta.accounts[k].memo || ''; a.reminderDate = meta.accounts[k].reminderDate || ''; } else { a.num = ''; a.memo = ''; a.reminderDate = ''; } }
           if (k >= 0) meta.accounts[k] = a; else if (meta.accounts.length < 300) meta.accounts.push(a);
         }
       }
