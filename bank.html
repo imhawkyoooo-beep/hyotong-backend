@@ -370,7 +370,7 @@ function renderDash(){
   scopeOpts($('dCompany'));
   const m=$('dMonth').value,co=$('dCompany').value;
   if(!S.txs.length){
-    $('tiles').innerHTML='';$('accCards').innerHTML=`<div class="empty">아직 불러온 거래내역이 없습니다.<br><br><button class="b p" onclick="go('${S.accounts.length?'imp':'set'}')">${S.accounts.length?'거래내역 불러오기':'먼저 계좌 등록하기'}</button></div>`;
+    renderAccountMemos();$('tiles').innerHTML='';$('accCards').innerHTML=`<div class="empty">아직 불러온 거래내역이 없습니다.<br><br><button class="b p" onclick="go('${S.accounts.length?'imp':'set'}')">${S.accounts.length?'거래내역 불러오기':'먼저 계좌 등록하기'}</button></div>`;
     ['monthChart','catOut','catIn','recMini','bigTx'].forEach(id=>$(id).innerHTML='<div class="empty">데이터 없음</div>');return;}
   const L=latestByAcc();let total=0;
   const accs=sortedAccs().filter(a=>accIn(a,co));
@@ -385,7 +385,8 @@ function renderDash(){
    <div class="tile"><div class="lbl"><i class="dot" style="background:var(--out)"></i>${mm}월 출금</div><div class="val">${wonU(o)}</div><div class="note">${diff(o,p.o).slice(3)||'&nbsp;'}</div></div>
    <div class="tile"><div class="lbl">${mm}월 순증감</div><div class="val" style="color:${i-o>=0?'var(--good)':'var(--bad)'}">${i-o>=0?'+':''}${wonU(i-o)}</div><div class="note">입금 − 출금</div></div>
    <div class="tile" style="cursor:pointer" onclick="openUncat()"><div class="lbl">분류 안 된 거래</div><div class="val" style="color:${un?'var(--warn)':'var(--good)'}">${un.toLocaleString()}건</div><div class="note">${un?'눌러서 분류하기 →':'모두 분류됨'}</div></div>`;
-  renderAccountMemos();\n  $('accCards').innerHTML=accs.length?accs.map(a=>{const l=L[a.id];let ai=0,ao=0;S.txs.forEach(t=>{if(t.acc===a.id&&ym(t.date)===m&&t.cat!==TRANSFER){ai+=t.inAmt||0;ao+=t.outAmt||0;}});
+  renderAccountMemos();
+  $('accCards').innerHTML=accs.length?accs.map(a=>{const l=L[a.id];let ai=0,ao=0;S.txs.forEach(t=>{if(t.acc===a.id&&ym(t.date)===m&&t.cat!==TRANSFER){ai+=t.inAmt||0;ao+=t.outAmt||0;}});
     return `<div class="acc" onclick="openAcc('${a.id}')"><div class="bank">${kindTag(a)} ${a.company?esc(a.company)+' · ':''}${esc(a.bank)}${a.num?' · '+esc(a.num):''}</div><div class="nm">${esc(a.name)}</div>
     <div class="bal">${l?wonU(l.t.bal):'<span class="muted small">거래내역 없음</span>'}</div>
     <div class="io"><span class="tin">+${short(ai)}</span><span class="tout">−${short(ao)}</span><span class="muted">${mm}월</span></div>
