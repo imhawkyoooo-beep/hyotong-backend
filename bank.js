@@ -230,7 +230,7 @@ function create({ dataRoot, ctx }) {
       meta.imports = meta.imports.slice(0, 1000);
       saveMonths(touched); saveMeta();
       ctx.addAudit(session.username, 'bank_import', s(d.file, 120), `추가 ${added.length}건, 중복 ${dup}건`);
-      return ctx.sendJson(res, 200, { ok: true, added: added.length, dup, txs: added, meta: view() });
+      return ctx.sendJson(res, 200, { ok: true, added: added.length, dup, txs: added, meta: view(session) });
     });
 
     // 불러오기 되돌리기 (그 파일로 추가된 거래 삭제)
@@ -240,7 +240,7 @@ function create({ dataRoot, ctx }) {
       meta.imports = meta.imports.filter((i) => i.id !== id);
       saveMonths(r.touched); saveMeta();
       ctx.addAudit(session.username, 'bank_import_undo', id, `거래 ${r.count}건 삭제`);
-      return ctx.sendJson(res, 200, { ok: true, removed: r.count, meta: view() });
+      return ctx.sendJson(res, 200, { ok: true, removed: r.count, meta: view(session) });
     });
 
     // 전체 백업 내려받기
