@@ -33,7 +33,7 @@ function cleanAccount(a) {
   const id = okId(a.id) ? String(a.id) : newId();
   const name = s(a.name, 60);
   if (!name) return null;
-  return { id, kind: a.kind === 'personal' ? 'personal' : 'company', company: s(a.company, 60), bank: s(a.bank, 40) || '은행', name, num: s(a.num, 20) };
+  return { id, kind: a.kind === 'personal' ? 'personal' : 'company', company: s(a.company, 60), bank: s(a.bank, 40) || '은행', name, num: s(a.num, 40) };
 }
 function cleanCats(c) {
   const list = (v, def) => { const a = (Array.isArray(v) ? v : def).map((x) => s(x, 30)).filter(Boolean); return [...new Set(a)].slice(0, 60); };
@@ -153,7 +153,7 @@ function create({ dataRoot, ctx }) {
       try { fn(d || {}); } catch (e) { console.error('[통장관리]', e.message); ctx.sendJson(res, 500, { ok: false, error: e.message || '저장에 실패했습니다.' }); }
     });
   }
-  const view = () => ({ accounts: meta.accounts, cats: meta.cats, rules: meta.rules, recurring: meta.recurring, imports: meta.imports.slice(0, 300), updatedAt: meta.updatedAt });
+  const view = (session) => ({ accounts: meta.accounts.map(a => isAdmin(session) ? a : { ...a, num: a.num ? '••••••' + a.num.replace(/\D/g, '').slice(-4) : '' }), cats: meta.cats, rules: meta.rules, recurring: meta.recurring, imports: meta.imports.slice(0, 300), updatedAt: meta.updatedAt });
 
   // ---------- 요청 처리 ----------
   function handle(req, res, url) {
@@ -162,7 +162,7 @@ function create({ dataRoot, ctx }) {
     const p = url.pathname.slice('/api/bank'.length) || '/';
 
     if (p === '/state' && req.method === 'GET') {
-      return ctx.sendJson(res, 200, { ok: true, meta: view(), txs: allTxs(), directory, admin: isAdmin(session), readOnly });
+      return ctx.sendJson(res, 200, { ok: true, meta: view(session), txs: allTxs(), directory, admin: isAdmin(session), readOnly });
     }
 
     // 계좌 · 분류 · 규칙 · 정기입금 (보낸 항목만 바꿈)
@@ -171,8 +171,10 @@ function create({ dataRoot, ctx }) {
     if (p === '/meta' && req.method === 'POST') return body(req, res, 1_000_000, (d) => {
       const touched = [];
       if (Array.isArray(d.accounts)) {
-        for (const a of d.accounts.map(cleanAccount).filter(Boolean)) {
+        for (const incoming of d.accounts) {
+          const a = cleanAccount(incoming); if (!a) continue;
           const k = meta.accounts.findIndex((x) => x.id === a.id);
+          if (!isAdmin(session)) { if (k >= 0) a.num = meta.accounts[k].num; else a.num = ''; }
           if (k >= 0) meta.accounts[k] = a; else if (meta.accounts.length < 300) meta.accounts.push(a);
         }
       }
@@ -190,7 +192,7 @@ function create({ dataRoot, ctx }) {
       if (Array.isArray(d.rules)) meta.rules = d.rules.map(cleanRule).filter(Boolean).slice(0, 1000);
       if (Array.isArray(d.recurring)) meta.recurring = d.recurring.map(cleanRec).filter(Boolean).slice(0, 300);
       saveMonths(touched); saveMeta();
-      return ctx.sendJson(res, 200, { ok: true, meta: view() });
+      return ctx.sendJson(res, 200, { ok: true, meta: view(session) });
     });
 
     // 거래 분류 · 메모 수정 (여러 건 한 번에)
@@ -228,7 +230,7 @@ function create({ dataRoot, ctx }) {
       meta.imports = meta.imports.slice(0, 1000);
       saveMonths(touched); saveMeta();
       ctx.addAudit(session.username, 'bank_import', s(d.file, 120), `추가 ${added.length}건, 중복 ${dup}건`);
-      return ctx.sendJson(res, 200, { ok: true, added: added.length, dup, txs: added, meta: view() });
+      return ctx.sendJson(res, 200, { ok: true, added: added.length, dup, txs: added, meta: view(session) });
     });
 
     // 불러오기 되돌리기 (그 파일로 추가된 거래 삭제)
@@ -238,7 +240,7 @@ function create({ dataRoot, ctx }) {
       meta.imports = meta.imports.filter((i) => i.id !== id);
       saveMonths(r.touched); saveMeta();
       ctx.addAudit(session.username, 'bank_import_undo', id, `거래 ${r.count}건 삭제`);
-      return ctx.sendJson(res, 200, { ok: true, removed: r.count, meta: view() });
+      return ctx.sendJson(res, 200, { ok: true, removed: r.count, meta: view(session) });
     });
 
     // 전체 백업 내려받기

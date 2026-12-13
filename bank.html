@@ -235,10 +235,10 @@ body.gated header,body.gated main{display:none}body.gated #gate{display:block}
       <label>은행<input id="aBank" list="bankList" placeholder="신협" style="width:110px"></label>
       <datalist id="bankList"><option>신협</option><option>농협</option><option>신한</option><option>우리</option><option>하나</option><option>국민</option><option>기업</option><option>부산</option><option>경남</option><option>새마을금고</option></datalist>
       <label>통장 별칭<input id="aName" placeholder="운영자금 통장" style="width:150px"></label>
-      <label>계좌번호 끝 4자리<input id="aNum" maxlength="4" placeholder="1234" style="width:90px"></label>
+      <label>계좌번호 전체<input id="aNum" maxlength="40" placeholder="계좌번호 전체 입력" style="width:190px"></label>
       <button class="b p" id="aAdd">계좌 추가</button>
     </div>
-    <p class="small muted">계좌번호는 구분용으로 끝 4자리만 적습니다.</p>
+    <p class="small muted">전체 계좌번호는 서버에 저장됩니다. 대표자만 전체 번호를 볼 수 있으며, 권한이 있는 직원 화면에는 끝 4자리만 표시됩니다.</p>
   </div>
   <div class="card">
     <h2>자동 분류 규칙 <span class="sub">통장 내용에 이 글자가 들어가면 자동으로 분류합니다</span></h2>
@@ -597,7 +597,7 @@ $('dirFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 // ---------- 설정 ----------
 function renderSet(){
   const cnt={};S.txs.forEach(t=>cnt[t.acc]=(cnt[t.acc]||0)+1);
-  $('accTable').innerHTML=S.accounts.length?`<table><tr><th>구분</th><th>소유자</th><th>은행</th><th>통장 별칭</th><th>끝 4자리</th><th class="n">거래 수</th><th></th></tr>${sortedAccs().map(a=>`<tr data-a="${a.id}"><td><select data-k="kind"><option value="company" ${kindOf(a)==='company'?'selected':''}>회사</option><option value="personal" ${kindOf(a)==='personal'?'selected':''}>개인</option></select></td><td><input value="${esc(a.company||'')}" data-k="company" list="coList" style="width:150px"></td><td><input value="${esc(a.bank)}" data-k="bank" list="bankList" style="width:100px"></td><td><input value="${esc(a.name)}" data-k="name" style="width:170px"></td><td><input value="${esc(a.num||'')}" data-k="num" maxlength="4" style="width:70px"></td><td class="n">${(cnt[a.id]||0).toLocaleString()}</td><td><button class="b s d" onclick="delAcc('${a.id}')">삭제</button></td></tr>`).join('')}</table>`:'<div class="empty">통장을 하나씩 등록하세요. (예: 회사 / 효신글로벌 / 신협 / 임대료 통장 / 1234)</div>';
+  $('accTable').innerHTML=S.accounts.length?`<table><tr><th>구분</th><th>소유자</th><th>은행</th><th>통장 별칭</th><th>계좌번호</th><th class="n">거래 수</th><th></th></tr>${sortedAccs().map(a=>`<tr data-a="${a.id}"><td><select data-k="kind"><option value="company" ${kindOf(a)==='company'?'selected':''}>회사</option><option value="personal" ${kindOf(a)==='personal'?'selected':''}>개인</option></select></td><td><input value="${esc(a.company||'')}" data-k="company" list="coList" style="width:150px"></td><td><input value="${esc(a.bank)}" data-k="bank" list="bankList" style="width:100px"></td><td><input value="${esc(a.name)}" data-k="name" style="width:170px"></td><td><input value="${esc(a.num||'')}" data-k="num" maxlength="40" style="width:170px" ${ADMIN?'':'disabled title="전체 계좌번호는 대표자만 수정할 수 있습니다."'}></td><td class="n">${(cnt[a.id]||0).toLocaleString()}</td><td><button class="b s d" onclick="delAcc('${a.id}')">삭제</button></td></tr>`).join('')}</table>`:'<div class="empty">통장을 하나씩 등록하세요. (예: 회사 / 효신글로벌 / 신협 / 임대료 통장 / 1234)</div>';
   $('coList').innerHTML=['효신글로벌','효신대부','효신파트너스','효신씨앤에이','효신피앤씨','효신산업개발','주식회사 효신','HS프롭텍'].concat(companies()).filter((v,i,a)=>a.indexOf(v)===i).map(c=>`<option>${esc(c)}</option>`).join('');
   $('ruCat').innerHTML=[...new Set(S.cats.in.concat(S.cats.out))].map(c=>`<option>${esc(c)}</option>`).join('');
   $('ruleTable').innerHTML=S.rules.length?`<table><tr><th>통장 내용에 들어간 글자</th><th>구분</th><th>분류</th><th></th></tr>${S.rules.map((r,k)=>`<tr><td>${esc(r.kw)}</td><td>${r.dir==='in'?'입금':r.dir==='out'?'출금':'모두'}</td><td><span class="tag">${esc(r.cat)}</span></td><td><button class="b s d" onclick="delRule(${k})">삭제</button></td></tr>`).join('')}</table>`:'<div class="empty">규칙이 없습니다.</div>';
@@ -605,7 +605,7 @@ function renderSet(){
   $('bkInfo').textContent=(S.updatedAt?`마지막 변경: ${fmtAt(S.updatedAt)} · `:'')+`계좌 ${S.accounts.length}개 · 거래 ${S.txs.length.toLocaleString()}건`;}
 $('accTable').addEventListener('change',async e=>{const tr=e.target.closest('tr');const a=accOf(tr&&tr.dataset.a);if(!a)return;const next={...a,[e.target.dataset.k]:e.target.value.trim()};
   if(await saveMeta({accounts:[next]},'계좌 정보를 저장했습니다')){hdr();}else renderSet();});
-$('aAdd').onclick=async()=>{const a={id:uid(),kind:$('aKind').value,company:$('aCo').value.trim(),bank:$('aBank').value.trim()||'은행',name:$('aName').value.trim(),num:$('aNum').value.trim().slice(-4)};
+$('aAdd').onclick=async()=>{const a={id:uid(),kind:$('aKind').value,company:$('aCo').value.trim(),bank:$('aBank').value.trim()||'은행',name:$('aName').value.trim(),num:$('aNum').value.trim()};
   if(!a.name){toast('통장 별칭을 적어 주세요');return;}
   if(await saveMeta({accounts:[a]},'계좌를 추가했습니다')){['aCo','aBank','aName','aNum'].forEach(i=>$(i).value='');renderSet();hdr();}};
 async function delAcc(id){const n=S.txs.filter(t=>t.acc===id).length;if(!confirm(`이 계좌를 삭제할까요?${n?`\n이 계좌의 거래 ${n}건도 함께 삭제됩니다.`:''}`))return;
