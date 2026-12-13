@@ -134,7 +134,7 @@ body.gated header,body.gated main{display:none}body.gated #gate{display:block}
     <label>보기 (회사·개인)<select id="dCompany"></select></label>
     <span class="small muted" style="align-self:flex-end;padding-bottom:6px">‘계좌간이체’로 분류한 거래는 입금·출금 합계에서 뺍니다.</span>
   </div>
-  <div class="tiles" id="tiles"></div>
+  <div class="tiles" id="tiles"></div><div class="card" id="accountMemos" style="display:none"></div>
   <div class="card"><h2>계좌별 잔액 <span class="sub">카드를 누르면 그 계좌의 거래내역으로 이동합니다</span></h2><div class="accs" id="accCards"></div></div>
   <div class="card">
     <h2>월별 입금·출금 <span class="sub">최근 12개월</span>
@@ -355,6 +355,16 @@ function sumMonth(m,co){let i=0,o=0;for(const t of S.txs){if(ym(t.date)!==m||!in
 // ---------- 대시보드 ----------
 function fillMonthSel(sel,keep){const ms=months();const cur=keep&&ms.includes(sel.value)?sel.value:(ms[0]||today().slice(0,7));
   const opts=ms.length?ms:[cur];sel.innerHTML=opts.map(m=>`<option value="${m}">${m.replace('-','년 ')}월</option>`).join('');sel.value=cur;}
+function renderAccountMemos(){
+  const el=$('accountMemos'); if(!el || !ADMIN){if(el)el.style.display='none';return;}
+  const rows=S.accounts.filter(a=>a.memo||a.reminderDate).sort((a,b)=>(a.reminderDate||'9999').localeCompare(b.reminderDate||'9999'));
+  if(!rows.length){el.style.display='none';el.innerHTML='';return;}
+  const now=today(); el.style.display='block';
+  el.innerHTML='<h2>통장관리 메모 및 예정 알림</h2>'+rows.map(a=>{
+    const due=a.reminderDate && a.reminderDate<=now;
+    return '<div style="padding:10px 0;border-bottom:1px solid var(--line2)"><b>'+esc(a.company||'')+' '+esc(a.bank)+' · '+esc(a.name)+'</b> '+(a.reminderDate?'<span class="badge '+(due?'no':'wait')+'">'+(due?'확인 필요':'예정')+' · '+esc(a.reminderDate)+'</span>':'')+'<div style="white-space:pre-wrap;margin-top:5px">'+esc(a.memo||'')+'</div></div>';
+  }).join('');
+}
 function renderDash(){
   fillMonthSel($('dMonth'),true);
   scopeOpts($('dCompany'));
@@ -375,7 +385,7 @@ function renderDash(){
    <div class="tile"><div class="lbl"><i class="dot" style="background:var(--out)"></i>${mm}월 출금</div><div class="val">${wonU(o)}</div><div class="note">${diff(o,p.o).slice(3)||'&nbsp;'}</div></div>
    <div class="tile"><div class="lbl">${mm}월 순증감</div><div class="val" style="color:${i-o>=0?'var(--good)':'var(--bad)'}">${i-o>=0?'+':''}${wonU(i-o)}</div><div class="note">입금 − 출금</div></div>
    <div class="tile" style="cursor:pointer" onclick="openUncat()"><div class="lbl">분류 안 된 거래</div><div class="val" style="color:${un?'var(--warn)':'var(--good)'}">${un.toLocaleString()}건</div><div class="note">${un?'눌러서 분류하기 →':'모두 분류됨'}</div></div>`;
-  $('accCards').innerHTML=accs.length?accs.map(a=>{const l=L[a.id];let ai=0,ao=0;S.txs.forEach(t=>{if(t.acc===a.id&&ym(t.date)===m&&t.cat!==TRANSFER){ai+=t.inAmt||0;ao+=t.outAmt||0;}});
+  renderAccountMemos();\n  $('accCards').innerHTML=accs.length?accs.map(a=>{const l=L[a.id];let ai=0,ao=0;S.txs.forEach(t=>{if(t.acc===a.id&&ym(t.date)===m&&t.cat!==TRANSFER){ai+=t.inAmt||0;ao+=t.outAmt||0;}});
     return `<div class="acc" onclick="openAcc('${a.id}')"><div class="bank">${kindTag(a)} ${a.company?esc(a.company)+' · ':''}${esc(a.bank)}${a.num?' · '+esc(a.num):''}</div><div class="nm">${esc(a.name)}</div>
     <div class="bal">${l?wonU(l.t.bal):'<span class="muted small">거래내역 없음</span>'}</div>
     <div class="io"><span class="tin">+${short(ai)}</span><span class="tout">−${short(ao)}</span><span class="muted">${mm}월</span></div>
@@ -597,7 +607,7 @@ $('dirFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 // ---------- 설정 ----------
 function renderSet(){
   const cnt={};S.txs.forEach(t=>cnt[t.acc]=(cnt[t.acc]||0)+1);
-  $('accTable').innerHTML=S.accounts.length?`<table><tr><th>구분</th><th>소유자</th><th>은행</th><th>통장 별칭</th><th>계좌번호</th><th class="n">거래 수</th><th></th></tr>${sortedAccs().map(a=>`<tr data-a="${a.id}"><td><select data-k="kind"><option value="company" ${kindOf(a)==='company'?'selected':''}>회사</option><option value="personal" ${kindOf(a)==='personal'?'selected':''}>개인</option></select></td><td><input value="${esc(a.company||'')}" data-k="company" list="coList" style="width:150px"></td><td><input value="${esc(a.bank)}" data-k="bank" list="bankList" style="width:100px"></td><td><input value="${esc(a.name)}" data-k="name" style="width:170px"></td><td><input value="${esc(a.num||'')}" data-k="num" maxlength="40" style="width:170px" ${ADMIN?'':'disabled title="전체 계좌번호는 대표자만 수정할 수 있습니다."'}></td><td class="n">${(cnt[a.id]||0).toLocaleString()}</td><td><button class="b s d" onclick="delAcc('${a.id}')">삭제</button></td></tr>`).join('')}</table>`:'<div class="empty">통장을 하나씩 등록하세요. (예: 회사 / 효신글로벌 / 신협 / 임대료 통장 / 1234)</div>';
+  $('accTable').innerHTML=S.accounts.length?`<table><tr><th>구분</th><th>소유자</th><th>은행</th><th>통장 별칭</th><th>계좌번호</th><th>관리 메모</th><th>알림일</th><th class="n">거래 수</th><th></th></tr>${sortedAccs().map(a=>`<tr data-a="${a.id}"><td><select data-k="kind"><option value="company" ${kindOf(a)==='company'?'selected':''}>회사</option><option value="personal" ${kindOf(a)==='personal'?'selected':''}>개인</option></select></td><td><input value="${esc(a.company||'')}" data-k="company" list="coList" style="width:150px"></td><td><input value="${esc(a.bank)}" data-k="bank" list="bankList" style="width:100px"></td><td><input value="${esc(a.name)}" data-k="name" style="width:170px"></td><td><input value="${esc(a.num||'')}" data-k="num" maxlength="40" style="width:170px" ${ADMIN?'':'disabled title="전체 계좌번호는 대표자만 수정할 수 있습니다."'}></td><td><textarea data-k="memo" rows="2" maxlength="1000" style="width:210px" ${ADMIN?"":"disabled"}>${esc(a.memo||"")}</textarea></td><td><input type="date" data-k="reminderDate" value="${esc(a.reminderDate||"")}" ${ADMIN?"":"disabled"}></td><td class="n">${(cnt[a.id]||0).toLocaleString()}</td><td><button class="b s d" onclick="delAcc('${a.id}')">삭제</button></td></tr>`).join('')}</table>`:'<div class="empty">통장을 하나씩 등록하세요. (예: 회사 / 효신글로벌 / 신협 / 임대료 통장 / 1234)</div>';
   $('coList').innerHTML=['효신글로벌','효신대부','효신파트너스','효신씨앤에이','효신피앤씨','효신산업개발','주식회사 효신','HS프롭텍'].concat(companies()).filter((v,i,a)=>a.indexOf(v)===i).map(c=>`<option>${esc(c)}</option>`).join('');
   $('ruCat').innerHTML=[...new Set(S.cats.in.concat(S.cats.out))].map(c=>`<option>${esc(c)}</option>`).join('');
   $('ruleTable').innerHTML=S.rules.length?`<table><tr><th>통장 내용에 들어간 글자</th><th>구분</th><th>분류</th><th></th></tr>${S.rules.map((r,k)=>`<tr><td>${esc(r.kw)}</td><td>${r.dir==='in'?'입금':r.dir==='out'?'출금':'모두'}</td><td><span class="tag">${esc(r.cat)}</span></td><td><button class="b s d" onclick="delRule(${k})">삭제</button></td></tr>`).join('')}</table>`:'<div class="empty">규칙이 없습니다.</div>';
