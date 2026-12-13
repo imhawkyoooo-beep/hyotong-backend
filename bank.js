@@ -81,6 +81,7 @@ function create({ dataRoot, ctx }) {
   fs.mkdirSync(dir, { recursive: true });
   const metaFile = path.join(dir, 'meta.json');
   const dirFile = path.join(dir, 'directory.json');
+  const notesFile = path.join(dir, 'notes.json');
   let readOnly = false;
 
   function readJson(file, fallback) {
@@ -116,6 +117,9 @@ function create({ dataRoot, ctx }) {
     if (Array.isArray(arr)) months.set(m[1], arr.map((t) => cleanTx(t)).filter(Boolean));
   }
   let directory = (() => { const d = readJson(dirFile, null) || {}; return { corp: (d.corp || []).map((r) => cleanDirRow(r, false)).filter(Boolean), site: (d.site || []).map((r) => cleanDirRow(r, true)).filter(Boolean) }; })();
+  // 계정별 비공개 메모장
+  let privateNotes = readJson(notesFile, {});
+  if (!privateNotes || typeof privateNotes !== 'object' || Array.isArray(privateNotes)) { readOnly = true; privateNotes = {}; }
 
   const allTxs = () => [...months.values()].flat();
   const findTx = (id) => { for (const arr of months.values()) { const t = arr.find((x) => x.id === id); if (t) return t; } return null; };
@@ -164,6 +168,36 @@ function create({ dataRoot, ctx }) {
     if (p === '/state' && req.method === 'GET') {
       return ctx.sendJson(res, 200, { ok: true, meta: view(session), txs: allTxs(), directory, admin: isAdmin(session), readOnly });
     }
+    if (p === '/notes' && req.method === 'GET') {
+      return ctx.sendJson(res, 200, { ok: true, notes: Array.isArray(privateNotes[session.username]) ? privateNotes[session.username] : [] });
+    }
+    if (p === '/notes/upsert' && req.method === 'POST') return body(req, res, 100_000, (d) => {
+      const id = okId(d.id) ? String(d.id) : newId();
+      const title = s(d.title, 120);
+      const content = String(d.content ?? '').replace(/\u0000/g, '').slice(0, 20000);
+      if (!title && !content.trim()) return ctx.sendJson(res, 400, { ok: false, error: '제목이나 내용을 입력해 주세요.' });
+      const notes = Array.isArray(privateNotes[session.username]) ? privateNotes[session.username].slice() : [];
+      const at = new Date().toISOString(), ix = notes.findIndex(x => x.id === id), previous = ix >= 0 ? notes[ix] : null;
+      const note = { id, title: title || '제목 없음', content, createdAt: previous?.createdAt || at, updatedAt: at };
+      if (ix >= 0) notes[ix] = note;
+      else { if (notes.length >= 300) return ctx.sendJson(res, 400, { ok: false, error: '메모는 계정당 최대 300개까지 저장할 수 있습니다.' }); notes.unshift(note); }
+      privateNotes[session.username] = notes.sort((a,b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+      writeJson(notesFile, privateNotes);
+      ctx.addAudit(session.username, previous ? 'bank_note_update' : 'bank_note_create', id, title.slice(0,120));
+      return ctx.sendJson(res, 200, { ok: true, notes: privateNotes[session.username] });
+    });
+    if (p === '/notes/delete' && req.method === 'POST') return body(req, res, 10000, (d) => {
+      const id = String(d.id || '');
+      if (!okId(id)) return ctx.sendJson(res, 400, { ok: false, error: '잘못된 메모입니다.' });
+      const notes = Array.isArray(privateNotes[session.username]) ? privateNotes[session.username] : [];
+      const next = notes.filter(x => x.id !== id);
+      if (next.length === notes.length) return ctx.sendJson(res, 404, { ok: false, error: '메모를 찾을 수 없습니다.' });
+      privateNotes[session.username] = next;
+      writeJson(notesFile, privateNotes);
+      ctx.addAudit(session.username, 'bank_note_delete', id, '');
+      return ctx.sendJson(res, 200, { ok: true, notes: next });
+    });
+
 
     // 계좌 · 분류 · 규칙 · 정기입금 (보낸 항목만 바꿈)
     //  - accounts: 보낸 계좌만 추가·수정 (목록에 없는 계좌를 지우지 않음 → 두 사람이 동시에 고쳐도 안전)
