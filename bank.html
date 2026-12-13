@@ -120,6 +120,7 @@ body.gated header,body.gated main{display:none}body.gated #gate{display:block}
     <button data-v="rec">정기입금 확인</button>
     <button data-v="site">법인·현장 계좌</button>
     <button data-v="set">설정</button>
+    <button data-v="notes">📝 메모장</button>
   </nav>
   <span id="hdrInfo"></span>
 </header>
@@ -220,6 +221,24 @@ body.gated header,body.gated main{display:none}body.gated #gate{display:block}
     <h2>계좌표 바꾸기 <span class="sub">대표자만 보입니다</span></h2>
     <p class="help">법인별·현장별 계좌표 파일(<b>.json</b>)을 올리면 위 표가 그 내용으로 바뀝니다. 바꾸기 전 표는 서버 백업에 남습니다.</p>
     <div class="row"><button class="b p" id="dirLoad">계좌표 파일 올리기</button><input type="file" id="dirFile" accept=".json" style="display:none"></div>
+  </div>
+</section>
+
+<!-- 메모장 -->
+<section class="view" id="v-notes">
+  <div class="card">
+    <h2>📝 메모장 <span class="sub">중요한 사항을 따로 기록하고 보관합니다. 본인 계정에서만 볼 수 있습니다.</span></h2>
+    <div class="filters"><input id="noteSearch" placeholder="제목·내용 검색" style="min-width:220px;flex:1"><button class="b" id="noteNew">새 메모</button></div>
+    <div class="grid2" style="grid-template-columns:minmax(220px,0.8fr) minmax(300px,1.4fr)">
+      <div id="noteList" style="max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:6px"></div>
+      <div>
+        <label class="small muted" for="noteTitle">제목</label>
+        <input id="noteTitle" maxlength="120" placeholder="예: 은행 확인사항, 계약 관련 중요 내용" style="width:100%;margin:5px 0 10px">
+        <label class="small muted" for="noteContent">내용</label>
+        <textarea id="noteContent" rows="16" maxlength="20000" placeholder="중요한 내용을 자유롭게 기록하세요. 저장하면 다음 접속 때도 남아 있습니다." style="width:100%;resize:vertical;line-height:1.7"></textarea>
+        <div class="row" style="justify-content:space-between;margin-top:10px"><span class="small muted" id="noteStatus">메모는 본인 계정에만 저장됩니다.</span><div class="row"><button class="b d" id="noteDelete">삭제</button><button class="b p" id="noteSave">저장</button></div></div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -332,7 +351,16 @@ $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 function go(v){document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));render(v);window.scrollTo(0,0);}
 function current(){return document.querySelector('#nav button.on').dataset.v;}
-function render(v){v=v||current();hdr();if(v==='dash')renderDash();if(v==='tx')renderTx();if(v==='imp')renderImpHist();if(v==='rec')renderRec();if(v==='site'){renderSite();renderCorp();}if(v==='set')renderSet();}
+function render(v){v=v||current();hdr();if(v==='dash')renderDash();if(v==='tx')renderTx();if(v==='imp')renderImpHist();if(v==='rec')renderRec();if(v==='site'){renderSite();renderCorp();}if(v==='set')renderSet();if(v==='notes')loadNotes();}
+let NOTE_LIST=[],NOTE_CURRENT='';
+async function loadNotes(){const d=await api('/api/bank/notes');NOTE_LIST=Array.isArray(d.notes)?d.notes:[];renderNotes();}
+function renderNotes(){const q=($('noteSearch').value||'').trim().toLowerCase();const rows=NOTE_LIST.filter(n=>(n.title+' '+n.content).toLowerCase().includes(q));$('noteList').innerHTML=rows.length?rows.map(n=>'<button class="b" data-note-id="'+esc(n.id)+'" style="display:block;width:100%;text-align:left;margin:3px 0;white-space:normal;background:'+(n.id===NOTE_CURRENT?'#eaf5ee':'#fff')+'"><b>'+esc(n.title)+'</b><div class="small muted" style="margin-top:4px">'+esc((n.content||'').slice(0,90))+'</div><div class="small muted" style="margin-top:4px">'+esc(fmtAt(n.updatedAt))+'</div></button>').join(''):'<div class="empty">저장된 메모가 없습니다.<br>새 메모를 작성해 보세요.</div>';$('noteList').querySelectorAll('[data-note-id]').forEach(b=>b.onclick=()=>selectNote(b.dataset.noteId));}
+function selectNote(id){const n=NOTE_LIST.find(x=>x.id===id);if(!n)return;NOTE_CURRENT=id;$('noteTitle').value=n.title||'';$('noteContent').value=n.content||'';$('noteStatus').textContent='마지막 저장: '+fmtAt(n.updatedAt);$('noteDelete').disabled=false;renderNotes();}
+function newNote(){NOTE_CURRENT='';$('noteTitle').value='';$('noteContent').value='';$('noteStatus').textContent='새 메모를 작성 중입니다.';$('noteDelete').disabled=true;renderNotes();$('noteTitle').focus();}
+async function saveNote(){const title=$('noteTitle').value.trim(),content=$('noteContent').value;if(!title&&!content.trim()){toast('제목이나 내용을 입력해 주세요.');return;}try{const d=await post('/api/bank/notes/upsert',{id:NOTE_CURRENT,title,content});NOTE_LIST=d.notes||[];NOTE_CURRENT=(NOTE_LIST.find(x=>x.id===NOTE_CURRENT)||NOTE_LIST[0]||{}).id||'';if(NOTE_CURRENT)selectNote(NOTE_CURRENT);toast('메모를 저장했습니다.');}catch(e){toast('저장하지 못했습니다: '+e.message);}}
+async function deleteNote(){if(!NOTE_CURRENT)return;const n=NOTE_LIST.find(x=>x.id===NOTE_CURRENT);if(!confirm('“'+(n?.title||'메모')+'”를 삭제할까요?'))return;try{const d=await post('/api/bank/notes/delete',{id:NOTE_CURRENT});NOTE_LIST=d.notes||[];newNote();toast('메모를 삭제했습니다.');}catch(e){toast('삭제하지 못했습니다: '+e.message);}}
+$('noteNew').onclick=newNote;$('noteSave').onclick=saveNote;$('noteDelete').onclick=deleteNote;$('noteSearch').oninput=renderNotes;
+
 function hdr(){const nc=S.accounts.filter(a=>kindOf(a)==='company').length,np=S.accounts.length-nc;
   $('hdrInfo').textContent=`회사 통장 ${nc}개 · 개인 통장 ${np}개 · 거래 ${S.txs.length.toLocaleString()}건 · 회사 서버에 저장`;}
 
