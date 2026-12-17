@@ -2650,10 +2650,29 @@ async function deleteFile(id){
   if(m.path){try{await api('/api/files/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:m.path})});}catch{}}
   db.files=db.files.filter(x=>x!==m); save();
 }
+async function updateWorkReportCategoryCount(){
+  const el=$('cat-count-업무보고');
+  if(!el || !canSeeDocCategory('업무보고')) return;
+  const attachmentCount=db.files.filter(m=>m.category==='업무보고').length;
+  try{
+    const r=await fetch('/api/reports?limit=1&offset=0');
+    if(!r.ok) throw new Error('업무보고 건수 조회 실패');
+    const data=await r.json();
+    const reportCount=Number(data.total);
+    if(!Number.isFinite(reportCount)) throw new Error('잘못된 업무보고 건수 응답');
+    el.textContent=reportCount+' · 첨부 '+attachmentCount;
+    el.title='업무보고서 '+reportCount+'건 / 첨부파일 '+attachmentCount+'개';
+  }catch(e){
+    el.textContent=attachmentCount+' (첨부)';
+    el.title='업무보고서 건수 조회 실패 · 첨부파일 '+attachmentCount+'개';
+    console.warn(e);
+  }
+}
 function renderFiles(){
   const secureNav=document.querySelector('#nav button[data-page="secure-docs"]');
   if(secureNav) secureNav.hidden=!canSeeDocCategory('보안문서');
-  $('catChips').innerHTML=CATS.filter(canSeeDocCategory).map(c=>`<span class="chip" onclick="showDocs('${c}')">${CAT_LABEL[c]}<b>${db.files.filter(m=>m.category===c).length}</b></span>`).join('');
+  $('catChips').innerHTML=CATS.filter(canSeeDocCategory).map(c=>`<span class="chip" onclick="showDocs('${c}')">${CAT_LABEL[c]}<b id="cat-count-${c}">${db.files.filter(m=>m.category===c).length}</b></span>`).join('');
+  updateWorkReportCategoryCount();
   const securePanel=$('secureFolderPanel');
   const isSecureView=$('docFilter').value==='보안문서'&&canSeeDocCategory('보안문서');
   securePanel.hidden=!isSecureView;
